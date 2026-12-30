@@ -152,9 +152,12 @@ def chunk_rows(era: str, variant: str, doc_id: str, headword: str, text: str):
         yield (era, variant, doc_id, headword, seq, body)
 
 
-def load_nls(con: sqlite3.Connection) -> None:
-    files = sorted(PROC.glob("entries_*.jsonl"))
+def load_nls(con: sqlite3.Connection, eras: set[str] | None = None) -> None:
+    files = [f for f in sorted(PROC.glob("entries_*.jsonl"))
+             if not eras or f.stem.split("_", 1)[1] in eras]
     if not files:
+        if eras:
+            return
         raise SystemExit("no segmented entries: run s05 first")
     for path in files:
         era = path.stem.split("_", 1)[1]
@@ -217,11 +220,13 @@ def insert(con: sqlite3.Connection, rows: list[tuple]) -> None:
     con.commit()
 
 
-def build_indexes(con: sqlite3.Connection) -> None:
+def build_indexes(con: sqlite3.Connection, eras: set[str] | None = None) -> None:
     """One FTS5 table per era and variant. The separation is the era locking."""
     pairs = con.execute(
         "SELECT era, variant, COUNT(*) FROM chunks GROUP BY era, variant").fetchall()
     for era, variant, n in pairs:
+        if eras and era not in eras:
+            continue
         name = fts_table(era, variant)
         con.execute(f"DROP TABLE IF EXISTS {name}")
         # An external content table keeps the text stored once rather than twice.
@@ -376,20 +381,29 @@ def main() -> int:
     ap.add_argument("--phases", default="chunk,index,queries,eval")
     ap.add_argument("--queries-n", type=int, default=300)
     ap.add_argument("--seed", type=int, default=17)
+    ap.add_argument("--eras", default="",
+                    help="chunk and index only these eras, leaving the rest in place "
+                         "(e.g. --eras modern once the modern layer has arrived)")
     args = ap.parse_args()
     phases = {p.strip() for p in args.phases.split(",") if p.strip()}
+    eras = {e.strip() for e in args.eras.split(",") if e.strip()} or None
 
     con = connect()
     if "chunk" in phases:
-        con.execute("DELETE FROM chunks")
+        if eras:
+            con.executemany("DELETE FROM chunks WHERE era = ?", [(e,) for e in eras])
+        else:
+            con.execute("DELETE FROM chunks")
         con.commit()
-        load_nls(con)
-        load_1911(con)
-        load_modern(con)
+        load_nls(con, eras)
+        if not eras or "1911" in eras:
+            load_1911(con)
+        if not eras or "modern" in eras:
+            load_modern(con)
         total = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
         log.info("%d chunks in %s", total, CHUNKS_DB)
     if "index" in phases:
-        build_indexes(con)
+        build_indexes(con, eras)
 
     queries: list[dict] = []
     if "queries" in phases:

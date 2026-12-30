@@ -171,31 +171,41 @@ def load_vocab(era: str, min_count: int = 1) -> set[str]:
 # ------------------------------------------------------------------- retrieval
 
 def retrieve(con: sqlite3.Connection, era: str, terms: list[str],
-             k: int = TOP_K) -> list[dict]:
-    """Top passages for a question within one era. Nothing crosses the boundary."""
+             k: int = TOP_K, method: str = "bm25", query: str = "",
+             searcher=None) -> list[dict]:
+    """Top passages for a question within one era. Nothing crosses the boundary.
+
+    `method` is one of retrieval.Searcher.METHODS. BM25 alone needs nothing but
+    the FTS5 tables; the other three also need s07b's dense index.
+    """
     if not terms:
         return []
-    table = f"fts_{era}_norm"
-    query = " OR ".join('"' + t.replace('"', "") + '"' for t in terms)
-    try:
-        rows = con.execute(f"""
-            SELECT c.doc_id, c.headword, c.text, bm25({table}) AS score
-            FROM {table} f JOIN chunks c ON c.chunk_id = f.rowid
-            WHERE {table} MATCH ? ORDER BY score LIMIT ?""",
-                           (query, k * 4)).fetchall()
-    except sqlite3.OperationalError as e:
-        log.warning("%s: %s", era, e)
-        return []
+    if method == "bm25" and searcher is None:
+        table = f"fts_{era}_norm"
+        q = " OR ".join('"' + t.replace('"', "") + '"' for t in terms)
+        try:
+            ranked = [(doc, cid, -score) for cid, doc, score in con.execute(f"""
+                SELECT c.chunk_id, c.doc_id, bm25({table}) AS score
+                FROM {table} f JOIN chunks c ON c.chunk_id = f.rowid
+                WHERE {table} MATCH ? ORDER BY score LIMIT ?""",
+                (q, k * 4)).fetchall()]
+        except sqlite3.OperationalError as e:
+            log.warning("%s: %s", era, e)
+            return []
+    else:
+        ranked = searcher.search(era, method, query or " ".join(terms), terms, k * 4)
     out, seen = [], set()
-    for doc_id, headword, text, score in rows:
+    for doc_id, chunk_id, score in ranked:
         if doc_id in seen:
             continue
         seen.add(doc_id)
+        headword, text = con.execute(
+            "SELECT headword, text FROM chunks WHERE chunk_id = ?", (chunk_id,)).fetchone()
         if looks_like_index(text):
             SKIPPED["index_like"] += 1
             continue
         out.append({"doc_id": doc_id, "headword": headword,
-                    "text": clip(text), "score": round(score, 3)})
+                    "text": clip(text), "score": round(score, 4)})
         if len(out) >= k:
             break
     return out
@@ -294,6 +304,37 @@ class LocalGenerator:
                                skip_special_tokens=True).strip()
 
 
+class OllamaGenerator(LocalGenerator):
+    """The same prompt, sent to a model served by a local Ollama.
+
+    On this machine a 1.5B model under llama.cpp answers in about fifteen
+    seconds, against thirty-five for the 0.5B model under PyTorch, and it is the
+    better reader of the two. Nothing leaves the computer: Ollama listens on
+    localhost and the model was already pulled.
+    """
+
+    URL = "http://127.0.0.1:11434/api/chat"
+
+    def __init__(self, model_id: str = "qwen2.5:1.5b", max_new_tokens: int = 90):
+        import requests
+
+        self.requests = requests
+        self.model_id = model_id
+        self.max_new_tokens = max_new_tokens
+
+    def answer(self, era: str, question: str, passages: list[dict]) -> str:
+        body = "\n".join(f"[{p['doc_id']}] {p['text']}" for p in passages)
+        prompt = self.PROMPT.format(era=era, refusal=REFUSAL, passages=body,
+                                    question=question)
+        r = self.requests.post(self.URL, timeout=900, json={
+            "model": self.model_id, "stream": False,
+            "messages": [{"role": "user", "content": prompt}],
+            "options": {"temperature": 0, "num_predict": self.max_new_tokens,
+                        "num_ctx": 4096, "seed": 7}})
+        r.raise_for_status()
+        return r.json()["message"]["content"].strip()
+
+
 # ----------------------------------------------------------------------- runs
 
 def anachronisms(answer: str, vocab: set[str], question_terms: set[str]) -> list[str]:
@@ -314,21 +355,38 @@ def load_questions() -> list[dict]:
     return doc.get("questions", [])
 
 
+def question_query(q: dict) -> tuple[list[str], list[str], str]:
+    """(question terms, retrieval terms, query text) for one question.
+
+    The retrieval terms add the subject's headwords, old names included, because
+    that is how this system has always searched: the alias list is part of it.
+    s07c measures retrieval with and without that help.
+    """
+    q_terms = content_words(q["ask"])
+    heads = list(q.get("headwords") or []) + list(q.get("renamed_from") or [])
+    head_terms = [w for h in heads for w in content_words(h)]
+    terms = list(dict.fromkeys(q_terms + head_terms))
+    text = q["ask"] + (" " + ", ".join(dict.fromkeys(heads)) if heads else "")
+    return q_terms, terms, text
+
+
 def run(con: sqlite3.Connection, generator: LocalGenerator | None,
-        eras: list[str], top_k: int = TOP_K) -> list[dict]:
-    questions = load_questions()
+        eras: list[str], top_k: int = TOP_K, method: str = "bm25",
+        searcher=None, only: set[str] | None = None) -> list[dict]:
+    questions = [q for q in load_questions() if not only or q["id"] in only]
     vocabs = {era: load_vocab(era) for era in eras}
     rows = []
     for q in questions:
-        q_terms = content_words(q["ask"])
-        head_terms = [w for h in (q.get("headwords") or []) for w in content_words(h)]
-        terms = list(dict.fromkeys(q_terms + head_terms))
+        q_terms, terms, query = question_query(q)
         for era in eras:
-            passages = retrieve(con, era, terms, top_k)
+            passages = retrieve(con, era, terms, top_k, method, query, searcher)
             cov = coverage(q_terms, passages)
-            record = {"question": q["id"], "kind": q.get("kind", ""), "era": era,
+            record = {"question": q["id"], "kind": q.get("kind", ""),
+                      "topic": q.get("topic", ""), "era": era, "retriever": method,
                       "n_passages": len(passages), "coverage": round(cov, 3),
-                      "top_headwords": [p["headword"] for p in passages[:3]]}
+                      "top_headwords": [p["headword"] for p in passages[:3]],
+                      "passages": [{"doc_id": p["doc_id"], "text": p["text"]}
+                                   for p in passages]}
             if not passages or cov < MIN_COVERAGE:
                 record.update({"mode": "abstain_retrieval", "answer": REFUSAL,
                                "citations": [], "anachronisms": []})
@@ -352,9 +410,29 @@ def run(con: sqlite3.Connection, generator: LocalGenerator | None,
             record.update({"mode": mode, "answer": answer, "citations": cites,
                            "anachronisms": flags})
             rows.append(record)
-            log.info("%-16s %-7s %-11s cov %.2f  flags %d", q["id"], era, mode,
-                     cov, len(flags))
+            log.info("%-22s %-7s %-6s %-11s cov %.2f  flags %d", q["id"], era,
+                     method, mode, cov, len(flags))
     return rows
+
+
+def merge_rows(path, new: list[dict]) -> list[dict]:
+    """An existing answers file with this run's question-era pairs replaced."""
+    if not path.exists():
+        return new
+    done = {(r["question"], r["era"]) for r in new}
+    old = [r for r in (json.loads(l) for l in path.open(encoding="utf-8"))
+           if (r["question"], r["era"]) not in done]
+    order = {q["id"]: i for i, q in enumerate(load_questions())}
+    rank = {e: i for i, e in enumerate(ERAS)}
+    return sorted(old + new, key=lambda r: (order.get(r["question"], 999),
+                                            rank.get(r["era"], 99)))
+
+
+def answer_suffix(generator: str, retriever: str) -> str:
+    """File suffix for one run. The original two runs keep their names."""
+    if retriever == "bm25" and generator in ("extractive", "local"):
+        return "" if generator == "extractive" else "_local"
+    return f"_{generator}_{retriever}"
 
 
 def write_outputs(rows: list[dict], suffix: str) -> None:
@@ -406,13 +484,24 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--phases", default="vocab,answer")
-    ap.add_argument("--generator", choices=["extractive", "local"], default="extractive")
-    ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--generator", choices=["extractive", "local", "ollama"],
+                    default="extractive")
+    ap.add_argument("--model", default="",
+                    help=f"default {DEFAULT_MODEL} for local, qwen2.5:1.5b for ollama")
     ap.add_argument("--dtype", default="float32", choices=["bfloat16", "float32"])
     ap.add_argument("--max-new-tokens", type=int, default=90)
     ap.add_argument("--top-k", type=int, default=4,
                     help="passages per question; the prompt dominates CPU time")
     ap.add_argument("--eras", default="", help="comma separated subset, default all")
+    ap.add_argument("--retriever", default="bm25",
+                    choices=["bm25", "dense", "hybrid", "rerank"])
+    ap.add_argument("--questions", default="", help="comma separated ids, default all")
+    ap.add_argument("--merge", action="store_true",
+                    help="replace only the question-era pairs this run produced, "
+                         "keeping the rest of an existing answers file")
+    ap.add_argument("--every", type=int, default=1,
+                    help="take every n-th question in file order (2 keeps the "
+                         "topic balance and halves the CPU time)")
     args = ap.parse_args()
     phases = {p.strip() for p in args.phases.split(",") if p.strip()}
 
@@ -429,10 +518,25 @@ def main() -> int:
         wanted = {e.strip() for e in args.eras.split(",")}
         eras = [e for e in eras if e in wanted]
 
-    generator = (LocalGenerator(args.model, args.max_new_tokens, args.dtype)
-                 if args.generator == "local" else None)
-    rows = run(con, generator, eras, args.top_k)
-    write_outputs(rows, "" if generator is None else "_local")
+    generator = None
+    if args.generator == "local":
+        generator = LocalGenerator(args.model or DEFAULT_MODEL, args.max_new_tokens,
+                                   args.dtype)
+    elif args.generator == "ollama":
+        generator = OllamaGenerator(args.model or "qwen2.5:1.5b", args.max_new_tokens)
+    searcher = None
+    if args.retriever != "bm25":
+        from retrieval import Searcher
+        searcher = Searcher(con)
+    only = {x.strip() for x in args.questions.split(",") if x.strip()} or None
+    if args.every > 1:
+        only = {q["id"] for i, q in enumerate(load_questions())
+                if i % args.every == 0 and (not only or q["id"] in only)}
+    rows = run(con, generator, eras, args.top_k, args.retriever, searcher, only)
+    suffix = answer_suffix(args.generator, args.retriever)
+    if args.merge:
+        rows = merge_rows(PROC / f"answers{suffix}.jsonl", rows)
+    write_outputs(rows, suffix)
     return 0
 
 

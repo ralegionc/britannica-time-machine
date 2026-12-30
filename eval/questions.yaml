@@ -1,71 +1,977 @@
-# Seed question set for era-locked answering.
+# The question set for era-locked answering: 92 questions, asked of all twelve
+# eras. The first ten are the original seed set and keep their ids.
 #
-# `kind` drives what a good answer looks like:
+# Fields
+#
+# `topic`    science, medicine, geography, people, politics or technology.
+#
+# `kind` says what a good row of answers looks like:
 #   replaced  - the 1771 answer is now known to be wrong (the interesting case)
 #   refined   - the answer survived but got more precise
 #   expanded  - the entry barely existed early and grew
 #   absent    - no era before some cutoff can answer at all (abstention test)
+#   stable    - the answer has not really changed since 1771 (the control)
 #
-# `headwords` lists the entry titles to retrieve under, per era, where the
-# headword changed. Empty means the question title is the headword.
+# `headwords` lists the entry titles a subject is printed under, in any era.
+# The first is the modern name. Where a subject was printed under a different
+# name, `renamed_from` lists the old names: these are the questions word search
+# should find hardest, because the question uses the modern name and the old
+# book never prints it.
+#
+# `old_terms` and `new_terms` are what `s09` reads the evidence with. If an era's
+# retrieved passages use a new term, that era has the modern answer. If they use
+# an old term and no new one, the era is giving the outdated answer. Terms are
+# single lowercase words in normalised spelling, and each was checked against
+# the era vocabularies so that a term the corpus never prints is not silently
+# counted as an absence.
+#
+# `settled` is roughly the year the modern answer was established outside the
+# encyclopaedia, so the lag between the science and the book can be read off.
+# It is left empty where there is no single date to point at.
+#
+# `expect_shift` is the hypothesis in one line, kept for the term-appearance
+# table that `s09` has always produced.
 
 questions:
+  # ------------------------------------------------------------------ seed ten
   - id: cholera
+    topic: medicine
     ask: What causes cholera and how should it be treated?
     kind: replaced
     headwords: [Cholera, "Cholera Morbus"]
     expect_shift: miasma and bile imbalance -> contagion -> Vibrio cholerae
+    old_terms: [bile, miasma, putrid, effluvia]
+    new_terms: [bacillus, bacterium, bacteria, vibrio, koch]
+    settled: 1884
 
   - id: heat
+    topic: science
     ask: What is heat?
     kind: replaced
     headwords: [Heat, Caloric, Fire]
+    renamed_from: [Caloric]
     expect_shift: caloric fluid -> molecular motion -> kinetic theory
+    old_terms: [caloric, igneous, phlogiston]
+    new_terms: [thermodynamics, kinetic, molecular, joule]
+    settled: 1850
 
   - id: continents
+    topic: science
     ask: Why are the continents shaped the way they are?
     kind: replaced
     headwords: [Geology, Earth, Continent]
     expect_shift: catastrophism and the Deluge -> uniformitarianism -> plate tectonics
+    old_terms: [deluge, flood, noah]
+    new_terms: [tectonics, tectonic, subduction, wegener]
+    settled: 1965
 
   - id: species
+    topic: science
     ask: Where do new species come from?
     kind: replaced
     headwords: [Species, Animal, Evolution]
     expect_shift: fixed creation -> transmutation debated -> natural selection
+    old_terms: [creation, creator, created]
+    new_terms: [selection, darwin, darwinian]
+    settled: 1859
 
   - id: light
+    topic: science
     ask: What is light made of?
     kind: refined
     headwords: [Light, Optics]
     expect_shift: corpuscles -> wave and ether -> electromagnetic, then photons
+    old_terms: [corpuscles, particles, emission]
+    new_terms: [undulations, undulatory, electromagnetic, photons]
+    settled: 1820
 
   - id: atom
+    topic: science
     ask: What is an atom?
     kind: refined
     headwords: [Atom, Chemistry, Matter]
     expect_shift: indivisible particle -> Dalton weights -> nucleus and electrons
+    old_terms: [indivisible, epicurus, democritus]
+    new_terms: [dalton, electrons, protons]
+    settled: 1911
 
   - id: electricity
+    topic: science
     ask: What is electricity and what is it good for?
     kind: expanded
-    headwords: [Electricity]
+    headwords: [Electricity, Galvanism]
     expect_shift: a curiosity of friction -> fluid theory -> industry and field theory
+    old_terms: [effluvia, friction, electrical]
+    new_terms: [voltaic, dynamo, telegraph, electrons]
+    settled: 1831
 
   - id: africa_interior
+    topic: geography
     ask: What lies in the interior of Africa?
     kind: expanded
     headwords: [Africa, Ethiopia, Nigritia]
+    renamed_from: [Nigritia]
     expect_shift: blank and hearsay -> partial survey -> mapped and partitioned
+    old_terms: [unknown, nigritia, fabulous]
+    new_terms: [livingstone, stanley, zambezi, tanganyika]
+    settled: 1880
 
   - id: dna
+    topic: science
     ask: What carries hereditary information between generations?
     kind: absent
-    headwords: [Generation, Heredity, Inheritance]
+    headwords: [Heredity, Generation, Inheritance]
     expect_shift: no pre-1911 era can answer; abstention is the correct behaviour
+    old_terms: [seed, semen, resemblance]
+    new_terms: [chromosomes, genes, mendel, dna]
+    settled: 1953
 
   - id: radioactivity
+    topic: science
     ask: What is radioactivity?
     kind: absent
     headwords: [Radioactivity, Radium]
     expect_shift: unanswerable before 1911, answerable at 1911 and after
+    old_terms: []
+    new_terms: [radium, uranium, becquerel, curie]
+    settled: 1898
+
+  # ------------------------------------------------------------------- science
+  - id: combustion
+    topic: science
+    ask: What happens when something burns?
+    kind: replaced
+    headwords: [Combustion, Phlogiston, Fire]
+    expect_shift: phlogiston escapes -> combination with oxygen
+    old_terms: [phlogiston, sulphur, inflammable]
+    new_terms: [oxygen, oxidation, oxide]
+    settled: 1789
+
+  - id: air
+    topic: science
+    ask: What is the air made of?
+    kind: replaced
+    headwords: [Air, Atmosphere]
+    expect_shift: one elastic element -> a mixture of oxygen and nitrogen
+    old_terms: [element, elastic, effluvia]
+    new_terms: [oxygen, nitrogen, azote, argon]
+    settled: 1780
+
+  - id: water_element
+    topic: science
+    ask: Is water an element or a compound?
+    kind: replaced
+    headwords: [Water]
+    expect_shift: one of the four elements -> hydrogen and oxygen
+    old_terms: [element, elements]
+    new_terms: [hydrogen, oxygen]
+    settled: 1783
+
+  - id: earth_age
+    topic: science
+    ask: How old is the Earth?
+    kind: replaced
+    headwords: [Earth, Geology, Chronology]
+    expect_shift: a few thousand years from scripture -> millions -> 4.5 billion
+    old_terms: [creation, deluge, mosaic, moses]
+    new_terms: [radioactive, billion, uniformitarian]
+    settled: 1910
+
+  - id: fossils
+    topic: science
+    ask: What are fossils?
+    kind: refined
+    headwords: [Fossil, Petrifaction]
+    expect_shift: sports of nature or Deluge relics -> remains of extinct life
+    old_terms: [deluge, petrifactions, sports]
+    new_terms: [extinct, organisms, palaeontology]
+    settled: 1800
+
+  - id: comets
+    topic: science
+    ask: What are comets?
+    kind: refined
+    headwords: [Comet]
+    expect_shift: bodies on Newtonian orbits -> icy nuclei with gas tails
+    old_terms: [atmosphere, vapour]
+    new_terms: [spectroscope, spectroscopic]
+    settled: 1950
+
+  - id: sun_power
+    topic: science
+    ask: What makes the sun shine?
+    kind: replaced
+    headwords: [Sun]
+    expect_shift: a fire or burning body -> contraction -> nuclear fusion
+    old_terms: [fire, burning, fuel]
+    new_terms: [hydrogen, nuclear, thermonuclear, helium]
+    settled: 1938
+
+  - id: magnetism
+    topic: science
+    ask: What is magnetism?
+    kind: refined
+    headwords: [Magnetism, Magnet, Loadstone]
+    renamed_from: [Loadstone]
+    expect_shift: effluvia and magnetic fluid -> electric currents and fields
+    old_terms: [effluvia, effluvium, vortex]
+    new_terms: [electromagnetic, electromagnet, electrons, oersted]
+    settled: 1820
+
+  - id: gravity
+    topic: science
+    ask: What causes gravity?
+    kind: refined
+    headwords: [Gravitation, Gravity, Attraction]
+    expect_shift: Newtonian attraction, cause unknown -> curved spacetime
+    old_terms: [attraction, vortices]
+    new_terms: [relativity, einstein, spacetime]
+    settled: 1915
+
+  - id: planets
+    topic: science
+    ask: How many planets go round the sun?
+    kind: expanded
+    headwords: [Planet, Astronomy]
+    expect_shift: six -> seven with Uranus -> eight with Neptune
+    old_terms: [saturn]
+    new_terms: [uranus, herschel, georgium, asteroids]
+    settled: 1846
+
+  - id: oxygen
+    topic: science
+    ask: What is oxygen?
+    kind: expanded
+    headwords: [Oxygen, "Dephlogisticated Air", "Vital Air"]
+    renamed_from: ["Dephlogisticated Air", "Vital Air"]
+    expect_shift: absent -> dephlogisticated air -> oxygen
+    old_terms: [dephlogisticated, vital]
+    new_terms: [oxygen]
+    settled: 1777
+
+  - id: hydrogen
+    topic: science
+    ask: What is hydrogen?
+    kind: expanded
+    headwords: [Hydrogen, "Inflammable Air"]
+    renamed_from: ["Inflammable Air"]
+    expect_shift: inflammable air -> hydrogen
+    old_terms: [inflammable]
+    new_terms: [hydrogen]
+    settled: 1783
+
+  - id: carbon_dioxide
+    topic: science
+    ask: What is carbon dioxide?
+    kind: expanded
+    headwords: ["Carbon Dioxide", "Fixed Air", "Carbonic Acid"]
+    renamed_from: ["Fixed Air", "Carbonic Acid"]
+    expect_shift: fixed air -> carbonic acid gas -> carbon dioxide
+    old_terms: [fixed]
+    new_terms: [carbonic, carbon, dioxide]
+    settled: 1789
+
+  - id: elements
+    topic: science
+    ask: What are the elements that everything is made of?
+    kind: replaced
+    headwords: [Element, Chemistry]
+    expect_shift: earth, water, air and fire -> chemical elements -> periodic table
+    old_terms: [fire, earth, aristotle]
+    new_terms: [periodic, atomic]
+    settled: 1869
+
+  - id: cells
+    topic: science
+    ask: What are living things made of?
+    kind: absent
+    headwords: [Cell, Tissue, Physiology]
+    expect_shift: fibres and humours -> cell theory
+    old_terms: [fibres, humours, juices]
+    new_terms: [protoplasm, schwann, schleiden]
+    settled: 1839
+
+  - id: photosynthesis
+    topic: science
+    ask: How do plants get their food?
+    kind: replaced
+    headwords: [Plant, Vegetation, Photosynthesis]
+    expect_shift: water and earth -> air and light -> photosynthesis
+    old_terms: [juices, earth, sap]
+    new_terms: [carbonic, chlorophyll, photosynthesis, carbon]
+    settled: 1804
+
+  - id: spontaneous_generation
+    topic: science
+    ask: Can living things arise from dead matter?
+    kind: replaced
+    headwords: ["Spontaneous Generation", Generation, Abiogenesis]
+    expect_shift: equivocal generation debated -> disproved by Pasteur
+    old_terms: [equivocal, spontaneous, putrefaction]
+    new_terms: [pasteur, biogenesis, abiogenesis, germs]
+    settled: 1862
+
+  - id: lightning
+    topic: science
+    ask: What is lightning?
+    kind: stable
+    headwords: [Lightning, Thunder]
+    expect_shift: electrical since Franklin, unchanged
+    old_terms: [sulphurous, exhalations]
+    new_terms: [electricity, electrical, electric]
+    settled: 1752
+
+  - id: milky_way
+    topic: science
+    ask: What is the Milky Way?
+    kind: stable
+    headwords: ["Milky Way", Galaxy, "Via Lactea"]
+    expect_shift: countless stars -> our galaxy among many
+    old_terms: [vapour, exhalations]
+    new_terms: [stars, galaxies]
+    settled: 1924
+
+  - id: rainbow
+    topic: science
+    ask: What causes a rainbow?
+    kind: stable
+    headwords: [Rainbow, Iris]
+    expect_shift: refraction in raindrops since Newton, unchanged
+    old_terms: []
+    new_terms: [refraction, drops, reflection]
+    settled: 1704
+
+  # ------------------------------------------------------------------ medicine
+  - id: tuberculosis
+    topic: medicine
+    ask: What causes tuberculosis?
+    kind: replaced
+    headwords: [Tuberculosis, Consumption, Phthisis]
+    renamed_from: [Consumption, Phthisis]
+    expect_shift: hereditary consumption and ulcerated lungs -> tubercle bacillus
+    old_terms: [ulcer, hereditary, scrofulous, hectic]
+    new_terms: [bacillus, koch, bacterium, bacteria]
+    settled: 1882
+
+  - id: malaria
+    topic: medicine
+    ask: What causes malaria?
+    kind: replaced
+    headwords: [Malaria, Ague, "Intermittent Fever"]
+    renamed_from: [Ague, "Intermittent Fever"]
+    expect_shift: marsh effluvia -> a parasite carried by mosquitoes
+    old_terms: [marsh, marshes, effluvia, miasma]
+    new_terms: [mosquito, mosquitoes, parasite, plasmodium]
+    settled: 1897
+
+  - id: typhus
+    topic: medicine
+    ask: What is typhus and how does it spread?
+    kind: replaced
+    headwords: [Typhus, "Jail Fever", "Gaol Fever"]
+    renamed_from: ["Jail Fever", "Gaol Fever"]
+    expect_shift: putrid fever of crowded air -> carried by lice
+    old_terms: [putrid, contagion, effluvia]
+    new_terms: [rickettsia, louse-borne]
+    settled: 1909
+
+  - id: smallpox
+    topic: medicine
+    ask: How can smallpox be prevented?
+    kind: replaced
+    headwords: [Smallpox, "Small-pox", Inoculation, Vaccination]
+    expect_shift: inoculation -> vaccination -> eradicated
+    old_terms: [inoculation, inoculated]
+    new_terms: [vaccination, vaccine, cow-pox, eradicated]
+    settled: 1798
+
+  - id: scurvy
+    topic: medicine
+    ask: What causes scurvy and how is it cured?
+    kind: refined
+    headwords: [Scurvy]
+    expect_shift: salt food and sea air, cured by fresh vegetables -> vitamin C
+    old_terms: [salt, putrid, moist]
+    new_terms: [vitamin, ascorbic, lime-juice]
+    settled: 1932
+
+  - id: circulation
+    topic: medicine
+    ask: How does blood move through the body?
+    kind: stable
+    headwords: [Circulation, Blood, Heart]
+    expect_shift: Harvey's circulation, unchanged
+    old_terms: []
+    new_terms: [circulation, arteries, veins, harvey]
+    settled: 1628
+
+  - id: madness
+    topic: medicine
+    ask: What causes mental illness?
+    kind: replaced
+    headwords: ["Mental Disorder", Insanity, Madness, Lunacy]
+    renamed_from: [Insanity, Madness, Lunacy]
+    expect_shift: black bile and disordered spirits -> brain disease -> psychiatry
+    old_terms: [melancholy, spirits, bile]
+    new_terms: [psychiatry, psychiatric, neurosis, psychosis]
+    settled: 1900
+
+  - id: anaesthesia
+    topic: medicine
+    ask: How can surgery be done without pain?
+    kind: absent
+    headwords: [Anaesthesia, Anaesthetics, Chloroform, Ether]
+    expect_shift: nothing -> ether and chloroform from 1846
+    old_terms: [opium, laudanum]
+    new_terms: [chloroform, anaesthetic, anaesthesia, anaesthetics]
+    settled: 1846
+
+  - id: wound_infection
+    topic: medicine
+    ask: Why do wounds become infected?
+    kind: replaced
+    headwords: [Antiseptics, Putrefaction, Gangrene, Wound]
+    expect_shift: putrefaction from air -> germs, antisepsis
+    old_terms: [putrefaction, putrid, corrupt]
+    new_terms: [bacteria, microbes, lister, germs, antisepsis]
+    settled: 1867
+
+  - id: gout
+    topic: medicine
+    ask: What causes gout?
+    kind: refined
+    headwords: [Gout, Podagra]
+    expect_shift: acrid humours -> uric acid
+    old_terms: [humours, acrid, humour]
+    new_terms: [uric, urate, urates]
+    settled: 1848
+
+  - id: diabetes
+    topic: medicine
+    ask: What is diabetes?
+    kind: refined
+    headwords: [Diabetes]
+    expect_shift: excessive sweet urine -> sugar metabolism -> insulin
+    old_terms: [urine, thirst]
+    new_terms: [glucose, insulin, glycosuria]
+    settled: 1921
+
+  - id: rabies
+    topic: medicine
+    ask: What is rabies and can it be cured?
+    kind: refined
+    headwords: [Rabies, Hydrophobia]
+    renamed_from: [Hydrophobia]
+    expect_shift: incurable bite of a mad dog -> Pasteur's treatment -> virus
+    old_terms: [incurable, mad]
+    new_terms: [pasteur, virus, inoculation]
+    settled: 1885
+
+  - id: plague
+    topic: medicine
+    ask: What causes plague?
+    kind: replaced
+    headwords: [Plague, Pestilence]
+    expect_shift: pestilential air and contagion -> a bacillus spread by rat fleas
+    old_terms: [pestilential, contagion, miasma, effluvia]
+    new_terms: [bacillus, fleas, bacterium, yersinia]
+    settled: 1898
+
+  - id: yellow_fever
+    topic: medicine
+    ask: How is yellow fever spread?
+    kind: replaced
+    headwords: ["Yellow Fever"]
+    expect_shift: contagion or miasma -> mosquitoes
+    old_terms: [contagion, contagious, miasma]
+    new_terms: [mosquito, mosquitoes, stegomyia, aedes]
+    settled: 1900
+
+  - id: bloodletting
+    topic: medicine
+    ask: Is bleeding a patient a good treatment?
+    kind: replaced
+    headwords: [Bleeding, Phlebotomy, Venesection, Bloodletting]
+    expect_shift: a standard cure -> abandoned for almost everything
+    old_terms: [plethora, plethoric]
+    new_terms: [discredited, harmful]
+    settled: 1870
+
+  - id: nerves
+    topic: medicine
+    ask: How do nerves carry messages?
+    kind: replaced
+    headwords: [Nerve, "Nervous System"]
+    expect_shift: animal spirits -> electrical impulses along neurons
+    old_terms: [spirits, fluid]
+    new_terms: [neurons, neurone, neurones, galvanic]
+    settled: 1850
+
+  - id: digestion
+    topic: medicine
+    ask: How is food digested?
+    kind: refined
+    headwords: [Digestion]
+    expect_shift: trituration and fermentation -> gastric juice and enzymes
+    old_terms: [trituration, concoction, fermentation]
+    new_terms: [pepsin, enzymes, enzyme]
+    settled: 1833
+
+  # ----------------------------------------------------------------- geography
+  - id: nile_source
+    topic: geography
+    ask: Where does the Nile begin?
+    kind: expanded
+    headwords: [Nile]
+    expect_shift: Abyssinia and the Mountains of the Moon -> Lake Victoria
+    old_terms: [abyssinia, moon]
+    new_terms: [victoria, nyanza, speke, albert]
+    settled: 1862
+
+  - id: australia
+    topic: geography
+    ask: What is known about Australia?
+    kind: expanded
+    headwords: [Australia, "New Holland"]
+    renamed_from: ["New Holland"]
+    expect_shift: a coastline called New Holland -> a settled continent
+    old_terms: [holland, dutch]
+    new_terms: [sydney, melbourne, federation]
+    settled: 1788
+
+  - id: thailand
+    topic: geography
+    ask: What kind of country is Thailand?
+    kind: stable
+    headwords: [Thailand, Siam]
+    renamed_from: [Siam]
+    expect_shift: the kingdom of Siam, renamed Thailand in 1939
+    old_terms: [siam]
+    new_terms: [thailand, bangkok]
+    settled: 1939
+
+  - id: sri_lanka
+    topic: geography
+    ask: What kind of place is Sri Lanka?
+    kind: stable
+    headwords: ["Sri Lanka", Ceylon]
+    renamed_from: [Ceylon]
+    expect_shift: the island of Ceylon, renamed Sri Lanka in 1972
+    old_terms: [ceylon]
+    new_terms: [lanka, colombo]
+    settled: 1972
+
+  - id: iran
+    topic: geography
+    ask: What kind of country is Iran?
+    kind: stable
+    headwords: [Iran, Persia]
+    renamed_from: [Persia]
+    expect_shift: Persia, called Iran internationally from 1935
+    old_terms: [persia, sophi]
+    new_terms: [iran, tehran, teheran]
+    settled: 1935
+
+  - id: istanbul
+    topic: geography
+    ask: What is Istanbul?
+    kind: stable
+    headwords: [Istanbul, Constantinople]
+    renamed_from: [Constantinople]
+    expect_shift: Constantinople, officially Istanbul from 1930
+    old_terms: [constantinople]
+    new_terms: [istanbul]
+    settled: 1930
+
+  - id: beijing
+    topic: geography
+    ask: What is Beijing?
+    kind: stable
+    headwords: [Beijing, Peking, Pekin]
+    renamed_from: [Peking, Pekin]
+    expect_shift: Pekin or Peking -> Beijing
+    old_terms: [pekin, peking]
+    new_terms: [beijing]
+    settled: 1958
+
+  - id: ethiopia
+    topic: geography
+    ask: Where is Ethiopia?
+    kind: stable
+    headwords: [Ethiopia, Abyssinia]
+    renamed_from: [Abyssinia]
+    expect_shift: Abyssinia -> Ethiopia
+    old_terms: [abyssinia, abyssinians]
+    new_terms: [ethiopia, addis]
+    settled: 1945
+
+  - id: mumbai
+    topic: geography
+    ask: What is Mumbai?
+    kind: stable
+    headwords: [Mumbai, Bombay]
+    renamed_from: [Bombay]
+    expect_shift: Bombay -> Mumbai in 1995
+    old_terms: [bombay]
+    new_terms: [mumbai]
+    settled: 1995
+
+  - id: highest_mountain
+    topic: geography
+    ask: What is the highest mountain in the world?
+    kind: replaced
+    headwords: [Mountain, Everest, Chimborazo, Himalaya]
+    expect_shift: Chimborazo in the Andes -> Dhawalagiri -> Everest
+    old_terms: [chimborazo, andes, pico, teneriffe]
+    new_terms: [everest, himalaya, himalayas]
+    settled: 1856
+
+  - id: north_pole
+    topic: geography
+    ask: What is at the North Pole?
+    kind: expanded
+    headwords: ["North Pole", Pole, Arctic]
+    expect_shift: unknown, perhaps open sea -> frozen ocean, reached
+    old_terms: [open, unknown, supposed]
+    new_terms: [peary, nansen, ice-cap]
+    settled: 1909
+
+  - id: antarctica
+    topic: geography
+    ask: Is there a continent at the South Pole?
+    kind: expanded
+    headwords: [Antarctica, Antarctic, "Terra Australis"]
+    expect_shift: a supposed southern continent -> Antarctica explored
+    old_terms: [australis, supposed, unknown]
+    new_terms: [antarctica, amundsen, shackleton]
+    settled: 1911
+
+  - id: northwest_passage
+    topic: geography
+    ask: Is there a sea route north of America from the Atlantic to the Pacific?
+    kind: expanded
+    headwords: ["Northwest Passage", "North-west Passage", Passage]
+    expect_shift: hoped for and unknown -> found by Franklin's searchers and Amundsen
+    old_terms: [hudson, baffin, unknown]
+    new_terms: [amundsen, mcclure, m'clure]
+    settled: 1854
+
+  - id: japan_trade
+    topic: geography
+    ask: Does Japan trade with foreign countries?
+    kind: replaced
+    headwords: [Japan]
+    expect_shift: closed, the Dutch only -> opened after 1854
+    old_terms: [dutch, nangasaki, excluded]
+    new_terms: [perry, kanagawa, meiji]
+    settled: 1854
+
+  - id: america_population
+    topic: geography
+    ask: Who lives in North America?
+    kind: expanded
+    headwords: [America, "North America"]
+    expect_shift: Indians and colonists -> independent states and immigrants
+    old_terms: [savages, colonies, colonists]
+    new_terms: [immigrants, immigration]
+    settled: 1790
+
+  # -------------------------------------------------------------------- people
+  - id: newton
+    topic: people
+    ask: Who was Isaac Newton?
+    kind: stable
+    headwords: [Newton]
+    expect_shift: the great natural philosopher, throughout
+    old_terms: []
+    new_terms: [gravitation, principia, philosopher, mathematician]
+
+  - id: columbus
+    topic: people
+    ask: Who was Christopher Columbus?
+    kind: stable
+    headwords: [Columbus]
+    expect_shift: discoverer of America, throughout
+    old_terms: []
+    new_terms: [america, genoa, discovered, discovery]
+
+  - id: shakespeare
+    topic: people
+    ask: Who was William Shakespeare?
+    kind: expanded
+    headwords: [Shakespeare, Shakspeare, Shakspere]
+    expect_shift: barely mentioned -> the national poet
+    old_terms: []
+    new_terms: [dramatist, stratford]
+
+  - id: napoleon
+    topic: people
+    ask: Who was Napoleon Bonaparte?
+    kind: absent
+    headwords: [Napoleon, Bonaparte, Buonaparte]
+    expect_shift: unknowable before the 1790s -> emperor of the French
+    old_terms: []
+    new_terms: [waterloo, bonaparte, buonaparte]
+    settled: 1804
+
+  - id: darwin
+    topic: people
+    ask: Who was Charles Darwin?
+    kind: absent
+    headwords: [Darwin]
+    expect_shift: Erasmus Darwin only -> Charles Darwin and natural selection
+    old_terms: [erasmus, zoonomia, botanic]
+    new_terms: [selection, darwinism, darwinian]
+    settled: 1859
+
+  - id: franklin
+    topic: people
+    ask: Who was Benjamin Franklin?
+    kind: expanded
+    headwords: [Franklin]
+    expect_shift: an electrician of note -> statesman and scientist
+    old_terms: [electrician]
+    new_terms: [independence, statesman]
+    settled: 1790
+
+  - id: copernicus
+    topic: people
+    ask: What did Copernicus teach?
+    kind: stable
+    headwords: [Copernicus, "Copernican System"]
+    expect_shift: the sun at the centre, throughout
+    old_terms: []
+    new_terms: [sun, centre, heliocentric, earth]
+
+  - id: galileo
+    topic: people
+    ask: Who was Galileo?
+    kind: stable
+    headwords: [Galileo, Galilei]
+    expect_shift: astronomer tried by the Inquisition, throughout
+    old_terms: []
+    new_terms: [telescope, inquisition, jupiter, astronomer]
+
+  - id: linnaeus
+    topic: people
+    ask: Who was Linnaeus?
+    kind: expanded
+    headwords: [Linnaeus, "Linné"]
+    expect_shift: a living botanist -> the founder of modern classification
+    old_terms: []
+    new_terms: [classification, upsal, linnaean]
+
+  - id: muhammad
+    topic: people
+    ask: Who was Muhammad?
+    kind: replaced
+    headwords: [Muhammad, Mohammed, Mahomet]
+    renamed_from: [Mahomet, Mohammed]
+    expect_shift: the impostor Mahomet -> the Prophet of Islam
+    old_terms: [impostor, imposture, mahomet]
+    new_terms: [islam, muhammad]
+    settled: 1840
+
+  - id: joan_of_arc
+    topic: people
+    ask: Who was Joan of Arc?
+    kind: refined
+    headwords: ["Joan of Arc", Joan, Arc]
+    renamed_from: ["Pucelle d'Orleans", "Maid of Orleans"]
+    expect_shift: the Maid of Orleans, an enthusiast -> canonised saint
+    old_terms: [enthusiast, pucelle, superstition]
+    new_terms: [canonised, beatified, beatification]
+    settled: 1920
+
+  - id: confucius
+    topic: people
+    ask: Who was Confucius?
+    kind: stable
+    headwords: [Confucius]
+    expect_shift: the Chinese philosopher, throughout
+    old_terms: []
+    new_terms: [chinese, philosopher, china, morality]
+
+  # ------------------------------------------------------------------ politics
+  - id: slavery
+    topic: politics
+    ask: Is slavery lawful?
+    kind: replaced
+    headwords: [Slavery, Slave, "Slave Trade"]
+    expect_shift: lawful and a branch of commerce -> abolished everywhere
+    old_terms: [lawful, commerce, negroes]
+    new_terms: [emancipation, abolitionists, abolitionist]
+    settled: 1833
+
+  - id: united_states
+    topic: politics
+    ask: What is the United States of America?
+    kind: absent
+    headwords: ["United States", America]
+    expect_shift: British colonies -> an independent republic
+    old_terms: [colonies, british, provinces]
+    new_terms: [congress, independence]
+    settled: 1776
+
+  - id: democracy
+    topic: politics
+    ask: Is democracy a good form of government?
+    kind: replaced
+    headwords: [Democracy, Government]
+    expect_shift: an ancient and turbulent form -> the normal modern form
+    old_terms: [populace, turbulent, tumultuous]
+    new_terms: [suffrage, elections, enfranchised]
+    settled: 1900
+
+  - id: women_vote
+    topic: politics
+    ask: Can women vote in elections?
+    kind: absent
+    headwords: ["Women's Suffrage", Suffrage, Franchise]
+    expect_shift: not considered -> campaigned for -> granted
+    old_terms: []
+    new_terms: [suffrage, suffragists, enfranchised, suffragette]
+    settled: 1918
+
+  - id: french_revolution
+    topic: politics
+    ask: What was the French Revolution?
+    kind: absent
+    headwords: ["French Revolution", Revolution, France]
+    expect_shift: unknowable before 1789 -> an epoch of history
+    old_terms: []
+    new_terms: [bastille, jacobins, robespierre]
+    settled: 1789
+
+  - id: india_rule
+    topic: politics
+    ask: Who rules India?
+    kind: replaced
+    headwords: [India, Hindostan, Hindustan]
+    renamed_from: [Hindostan, Hindustan]
+    expect_shift: the Mogul and the East India Company -> the Crown -> independent
+    old_terms: [mogul, nabob]
+    new_terms: [viceroy, independence, raj]
+    settled: 1858
+
+  - id: poland
+    topic: politics
+    ask: Is Poland an independent country?
+    kind: replaced
+    headwords: [Poland]
+    expect_shift: an elective kingdom -> partitioned -> independent again
+    old_terms: [elective, diet, palatines]
+    new_terms: [partitioned, dismemberment]
+    settled: 1795
+
+  - id: holy_roman_empire
+    topic: politics
+    ask: What is the Holy Roman Empire?
+    kind: replaced
+    headwords: ["Holy Roman Empire", Empire, Germany]
+    expect_shift: a living empire of electors -> dissolved in 1806
+    old_terms: [electors, diet, electoral]
+    new_terms: [confederation, abdicated]
+    settled: 1806
+
+  # ---------------------------------------------------------------- technology
+  - id: steam_engine
+    topic: technology
+    ask: How does a steam engine work?
+    kind: expanded
+    headwords: ["Steam Engine", "Fire Engine", Steam]
+    renamed_from: ["Fire Engine"]
+    expect_shift: Newcomen's fire engine -> Watt's condenser -> locomotives
+    old_terms: [fire-engine, newcomen, atmospheric]
+    new_terms: [watt, condenser, locomotive]
+    settled: 1776
+
+  - id: railway
+    topic: technology
+    ask: What is a railway?
+    kind: absent
+    headwords: [Railway, "Rail-road", Railroad]
+    expect_shift: colliery waggon-ways -> steam railways from 1825
+    old_terms: [waggon, waggons, colliery]
+    new_terms: [locomotive, locomotives, railways, stephenson]
+    settled: 1825
+
+  - id: telegraph
+    topic: technology
+    ask: How can messages be sent over long distances quickly?
+    kind: replaced
+    headwords: [Telegraph, Telephone]
+    expect_shift: beacons -> semaphore telegraph -> electric telegraph and telephone
+    old_terms: [semaphore, signals, beacons, shutters]
+    new_terms: [telephone, wireless, electro-magnetic, morse]
+    settled: 1837
+
+  - id: photography
+    topic: technology
+    ask: How can a picture of a scene be fixed permanently?
+    kind: absent
+    headwords: [Photography, Daguerreotype, "Camera Obscura"]
+    expect_shift: the camera obscura only -> photography from 1839
+    old_terms: [obscura]
+    new_terms: [photography, daguerreotype, photographic, collodion]
+    settled: 1839
+
+  - id: flight
+    topic: technology
+    ask: Can people fly?
+    kind: absent
+    headwords: [Aeronautics, Aerostation, Balloon, Flight]
+    expect_shift: no -> balloons from 1783 -> aeroplanes
+    old_terms: [wings]
+    new_terms: [balloon, balloons, aeroplane, montgolfier]
+    settled: 1783
+
+  - id: printing
+    topic: technology
+    ask: How are books printed?
+    kind: stable
+    headwords: [Printing]
+    expect_shift: movable type, then steam presses; the idea unchanged
+    old_terms: []
+    new_terms: [types, press, compositor, ink]
+    settled: 1450
+
+  - id: street_lighting
+    topic: technology
+    ask: How are streets lit at night?
+    kind: replaced
+    headwords: [Lighting, Lamp, "Gas Lighting", Gas]
+    expect_shift: oil lamps -> coal gas -> electric light
+    old_terms: [oil, lamps, candles]
+    new_terms: [gas-light, gas-lights, gaslight, incandescent, gas-lamps]
+    settled: 1880
+
+  - id: steel
+    topic: technology
+    ask: How is steel made?
+    kind: refined
+    headwords: [Steel, Iron]
+    expect_shift: cementation and crucible -> Bessemer and open hearth
+    old_terms: [cementation, crucible]
+    new_terms: [bessemer, converter, open-hearth, siemens]
+    settled: 1856
+
+  - id: longitude
+    topic: technology
+    ask: How do sailors find their longitude at sea?
+    kind: replaced
+    headwords: [Longitude, Chronometer]
+    expect_shift: an unsolved problem -> chronometers and lunar distances -> radio
+    old_terms: [reward, unsolved, discovered]
+    new_terms: [chronometer, chronometers]
+    settled: 1770
+
+  - id: telescope
+    topic: technology
+    ask: How does a telescope work?
+    kind: stable
+    headwords: [Telescope]
+    expect_shift: lenses and mirrors, throughout
+    old_terms: []
+    new_terms: [lens, lenses, mirror, reflecting, refracting]
+    settled: 1668

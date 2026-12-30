@@ -27,6 +27,27 @@ terms of consecutive eras, which says where the discontinuities are.
 
 **How long the entry was.** A subject's entry length across the eras tracks how
 much the compilers thought it mattered.
+
+**What each era believed, and how long it was confidently wrong.** This is the
+headline, and it reads the answers rather than the vocabulary. Every question in
+`eval/questions.yaml` carries `old_terms` (the outdated answer) and `new_terms`
+(the modern one). For each era the evidence is what that era's search returned
+for the question, the passages and the answer drawn from them, and the era's
+stance is:
+
+`modern`     the evidence uses a new term;
+`outdated`   it uses an old term and no new one, and the era did not abstain.
+             This is the era being *confidently wrong*: it answered, from its
+             own pages, with the view that was later dropped;
+`abstained`  the era declined to answer;
+`unclear`    it answered with neither set of terms.
+
+From the row of stances per question come the two numbers the project is for:
+the first era that gives the modern answer, and the run of eras before it that
+gave the outdated one. `settled` dates the modern answer outside the book, so the
+lag between the science and the encyclopaedia can be read off. The reading is by
+word, so it is crude in a way anyone can check: the terms are in the question
+file, and every stance is in `headline_cells.csv` with the term that decided it.
 """
 from __future__ import annotations
 
@@ -34,6 +55,7 @@ import argparse
 import csv
 import gzip
 import json
+import re
 import statistics
 import sys
 from collections import Counter, defaultdict
@@ -41,7 +63,7 @@ from collections import Counter, defaultdict
 import yaml
 
 import ocr
-from common import ERAS, EVAL, INTERIM, PROC, TABLES, get_logger
+from common import EDITION_YEAR, ERAS, EVAL, INTERIM, PROC, TABLES, get_logger
 from s05_segment_entries import load_lexicon
 from s08_answer import STOPWORDS, content_words
 
@@ -226,14 +248,128 @@ def entry_lengths(eras: list[str]) -> None:
     log.info("entry length -> %s", out)
 
 
+# The year each era label stands for, for measuring lags. "modern" is the
+# Wikipedia pull, made in December 2026.
+ERA_YEAR = {**{str(y): y for y in EDITION_YEAR.values()}, "1911": 1911, "modern": 2026}
+HEADLINE_RUN = "answers_extractive_hybrid"
+
+
+def answer_runs() -> dict[str, "Path"]:
+    """{generator label: answers file}. The original two keep their labels."""
+    out = {}
+    for path in sorted(PROC.glob("answers*.jsonl")):
+        suffix = path.stem[len("answers"):]
+        out[{"": "extractive", "_local": "local"}.get(suffix, suffix.strip("_"))] = path
+    return out
+
+
+def stance(record: dict, old: list[str], new: list[str]) -> tuple[str, str]:
+    """(stance, the term that decided it) for one era's answer to one question."""
+    if record["mode"].startswith("abstain"):
+        return "abstained", ""
+    text = " ".join([record.get("answer", "")] +
+                    [p["text"] for p in record.get("passages") or []]).lower()
+    words = set(re.findall(r"[a-z][a-z'\-]+", text))
+    hit_new = [t for t in new if t in words]
+    if hit_new:
+        return "modern", hit_new[0]
+    hit_old = [t for t in old if t in words]
+    if hit_old:
+        return "outdated", hit_old[0]
+    return "unclear", ""
+
+
+def headline(run: str = HEADLINE_RUN) -> None:
+    """What changed, when, and how long each era was confidently wrong."""
+    path = PROC / f"{run}.jsonl"
+    if not path.exists():
+        log.warning("no %s: run s08 --retriever hybrid", path.name)
+        return
+    questions = yaml.safe_load((EVAL / "questions.yaml").read_text(encoding="utf-8"))["questions"]
+    answers = {(r["question"], r["era"]): r
+               for r in (json.loads(l) for l in path.open(encoding="utf-8"))}
+    cells, per_q = [], []
+    for q in questions:
+        old = [t.lower() for t in q.get("old_terms") or []]
+        new = [t.lower() for t in q.get("new_terms") or []]
+        row = {}
+        for era in ERAS:
+            r = answers.get((q["id"], era))
+            if not r:
+                continue
+            st, term = stance(r, old, new)
+            row[era] = st
+            cells.append({"question": q["id"], "topic": q.get("topic", ""),
+                          "kind": q.get("kind", ""), "era": era, "stance": st,
+                          "term": term})
+        eras = [e for e in ERAS if e in row]
+        first_modern = next((e for e in eras if row[e] == "modern"), "")
+        before = eras[:eras.index(first_modern)] if first_modern else eras
+        wrong = [e for e in before if row[e] == "outdated"]
+        settled = q.get("settled")
+        lag = (ERA_YEAR[first_modern] - int(settled)) if first_modern and settled else ""
+        per_q.append({
+            "question": q["id"], "topic": q.get("topic", ""), "kind": q.get("kind", ""),
+            "first_modern_era": first_modern,
+            "outdated_eras": len(wrong),
+            "outdated_from": wrong[0] if wrong else "",
+            "outdated_to": wrong[-1] if wrong else "",
+            "outdated_years": (ERA_YEAR[wrong[-1]] - ERA_YEAR[wrong[0]]) if wrong else 0,
+            "settled": settled or "",
+            "lag_after_settled": lag,
+            "abstained_eras": sum(1 for e in eras if row[e] == "abstained"),
+            "row": " ".join(f"{e}:{row[e][0]}" for e in eras),
+        })
+    out = TABLES / "headline_cells.csv"
+    with out.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(cells[0].keys()))
+        w.writeheader()
+        w.writerows(cells)
+    out2 = TABLES / "headline_by_question.csv"
+    with out2.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(per_q[0].keys()))
+        w.writeheader()
+        w.writerows(per_q)
+
+    summary = []
+    groups = [("all", lambda q: True)] + \
+             [(f"kind={k}", (lambda k: lambda q: q["kind"] == k)(k))
+              for k in ("replaced", "refined", "expanded", "absent", "stable")] + \
+             [(f"topic={t}", (lambda t: lambda q: q["topic"] == t)(t))
+              for t in ("science", "medicine", "geography", "people", "politics",
+                        "technology")]
+    for label, test in groups:
+        sel = [q for q in per_q if test(q)]
+        if not sel:
+            continue
+        lags = [q["lag_after_settled"] for q in sel if q["lag_after_settled"] != ""]
+        wrong = [q for q in sel if q["outdated_eras"]]
+        summary.append({
+            "group": label, "questions": len(sel),
+            "reach_modern_answer": sum(1 for q in sel if q["first_modern_era"]),
+            "ever_confidently_wrong": len(wrong),
+            "median_outdated_eras": statistics.median([q["outdated_eras"] for q in wrong]) if wrong else 0,
+            "median_outdated_years": statistics.median([q["outdated_years"] for q in wrong]) if wrong else 0,
+            "median_lag_years": statistics.median(lags) if lags else "",
+        })
+    out3 = TABLES / "headline_summary.csv"
+    with out3.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(summary[0].keys()))
+        w.writeheader()
+        w.writerows(summary)
+    log.info("headline -> %s, %s, %s", out, out2, out3)
+    for srow in summary:
+        log.info("  %-18s %3d questions, %3d reach the modern answer, %3d confidently "
+                 "wrong first (median %s eras), median lag %s years", srow["group"],
+                 srow["questions"], srow["reach_modern_answer"],
+                 srow["ever_confidently_wrong"], srow["median_outdated_eras"],
+                 srow["median_lag_years"])
+
+
 def question_timeline() -> None:
     """One long table of the answers, which is what s10 renders."""
     rows = []
-    for suffix in ("", "_local"):
-        path = PROC / f"answers{suffix}.jsonl"
-        if not path.exists():
-            continue
-        gen = "extractive" if not suffix else "local"
+    for gen, path in answer_runs().items():
         with path.open(encoding="utf-8") as fh:
             for line in fh:
                 r = json.loads(line)
@@ -270,6 +406,7 @@ def main() -> int:
     args = ap.parse_args()
 
     question_timeline()
+    headline()
     if args.skip_corpus:
         return 0
     eras = available_eras()
