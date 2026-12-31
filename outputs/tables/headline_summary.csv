@@ -1,0 +1,13 @@
+group,questions,reach_modern_answer,ever_confidently_wrong,median_outdated_eras,median_outdated_years,median_lag_years
+all,92,80,56,4.5,46.0,18
+kind=replaced,33,27,29,4,40,18
+kind=refined,13,10,11,5,52,15.0
+kind=expanded,16,13,10,4.5,58.0,18
+kind=absent,12,12,3,5,50,10.5
+kind=stable,18,18,3,6,89,31
+topic=science,28,24,18,3.0,33.0,18.0
+topic=medicine,18,15,15,4,76,26
+topic=geography,16,12,12,6.0,82.5,-10.0
+topic=people,12,11,2,3.0,25.0,42.5
+topic=politics,8,8,4,3.0,26.0,18.5
+topic=technology,10,10,5,6,43,12.5

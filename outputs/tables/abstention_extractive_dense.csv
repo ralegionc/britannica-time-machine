@@ -1,0 +1,11 @@
+kind,era_group,pairs,abstained,share
+absent,pre_1911,120,36,0.3
+absent,1911_and_modern,24,0,0.0
+expanded,pre_1911,160,21,0.131
+expanded,1911_and_modern,32,0,0.0
+refined,pre_1911,130,9,0.069
+refined,1911_and_modern,26,0,0.0
+replaced,pre_1911,330,49,0.148
+replaced,1911_and_modern,66,2,0.03
+stable,pre_1911,180,48,0.267
+stable,1911_and_modern,36,4,0.111
