@@ -356,21 +356,34 @@ def figure_retrieval_comparison() -> None:
     log.info("wrote %s", out)
 
 
+RETRIEVER_LABEL = {"bm25": "word search", "dense": "meaning search", "hybrid": "hybrid search"}
+
+
 def figure_faithfulness() -> None:
-    """Share of answers whose every claim the passages support, by era and method."""
+    """Share of answer claims the passages support, by era and method."""
     rows = [r for r in read_csv("faithfulness_by_era.csv") if r["era"] != "all"]
     if not rows:
         log.warning("no faithfulness_by_era.csv: run s08b")
         return
     eras = eras_present(rows)
-    methods = sorted({r["method"] for r in rows})
+    # The quoted answers are a small sample per search, so they are pooled into
+    # one line; the model answers keep one line per search.
+    series: dict[str, dict[str, list[float]]] = defaultdict(dict)
+    for r in rows:
+        gen, _, ret = r["method"].partition("_")
+        name = ("quoted sentences (all searches)" if gen == "extractive"
+                else f"language model + {RETRIEVER_LABEL.get(ret, ret)}")
+        n = int(r["claims"])
+        cell = series[name].setdefault(r["era"], [0.0, 0])
+        cell[0] += float(r["claims_supported"]) * n
+        cell[1] += n
     palette = [SERIES_1, SERIES_2, INK_2, GOOD]
     fig, ax = plt.subplots(figsize=(8.4, 3.8))
-    for colour, method in zip(palette, methods):
-        by = {r["era"]: float(r["claims_supported"]) for r in rows if r["method"] == method}
+    for colour, name in zip(palette, sorted(series, reverse=True)):
+        by = {e: s / n for e, (s, n) in series[name].items() if n}
         pts = [(i, by[e]) for i, e in enumerate(eras) if e in by]
         ax.plot([p[0] for p in pts], [p[1] for p in pts], marker="o", color=colour,
-                label=method.replace("_", " + "), zorder=3,
+                label=name, zorder=3,
                 markeredgecolor=SURFACE, markeredgewidth=1.0)
     ax.set_xticks(range(len(eras)))
     ax.set_xticklabels(eras, rotation=45, ha="right")

@@ -27,14 +27,18 @@ are complete on disk:
 | Layer | Contents |
 |---|---|
 | 1771 to 1860 | 193 NLS volumes, 198,323 entries across ten eras |
-| 1911 | 36,757 articles reconstructed from the Wikisource dump, 229 MB |
-| modern | 36,227 Wikipedia articles, 552 MB, 416 of them with no article |
+| 1911 | 36,765 articles reconstructed from the Wikisource dump |
+| modern | 35,880 Wikipedia articles |
 | linked | 67,219 subjects, 13 of which have an entry in all twelve eras |
-| indexed | 2,385,809 chunks in 22 era-locked FTS5 tables |
-| answered | 120 question-era pairs, twice: once extractively, once with a local model |
+| indexed | 2,389,211 chunks in era-locked FTS5 tables, plus one dense matrix per era (`static-retrieval-mrl-en-v1`, 512 dims) |
+| questions | 92 in `eval/questions.yaml`; 533 hand-checked question-era-entry pairs in `eval/retrieval_gold.csv` |
+| answered | 1,104 question-era pairs extractively with each of BM25, dense and hybrid retrieval; 552 with `qwen2.5:1.5b` (every second question) with BM25 and with hybrid |
+| checked | 52 hand-labelled claims (`eval/faithfulness_labels.yaml`) to validate the NLI checker, then every model answer and 120 sampled extractive answers |
 
-What is not built is the dense arm of the retrieval ablation, and the
-faithfulness audit, both noted in [notes/DESIGN.md](../notes/DESIGN.md).
+The rerank arm (`all-MiniLM-L6-v2` over the hybrid pool) is implemented in
+`src/retrieval.py` but was not run: on this CPU it embeds about 25 passages a
+second, too slow for the full evaluation.
+
 The figures are in `outputs/figures/` and the full transcript, every answer with
 its citations, is `outputs/report.html`.
 
@@ -187,7 +191,7 @@ Numbers from an actual smoke run on 2026-09-14, all reproducible from the code:
 | per-call latency, `action=parse` | 0.5s when the parser cache is warm, 24.7s when it is cold |
 | quota behaviour | HTTP 429 on single unconcurrent calls, Wikipedia and Wikisource at once |
 | **dump route, whole edition** | **38,771 stubs and 28,784 scan pages in 12 minutes, 1.15 GB** |
-| articles reconstructed from scans | 36,757 (229 MB of prose); 2,009 are redirects or index pages |
+| articles reconstructed from scans | 36,765 (as rebuilt; the first build had 36,757, 229 MB of prose); 2,009 are redirects or index pages |
 | lexicon built from that layer | 190,791 types |
 | NLS corpus | 193 volumes, 921 MB, fetched in under a minute |
 | entries segmented | 198,323 across 10 eras |
@@ -299,7 +303,7 @@ attested ten times or more in 1911.
 
 ## The curve this project was built to measure
 
-One FTS5 index per era, 2,385,809 chunks, and the same 300 queries run against
+One FTS5 index per era, 2,389,211 chunks (2,385,809 in the first build), and the same 300 queries run against
 every one of them. A query is the opening of a modern Wikipedia article **with
 the subject's own name removed**, so retrieval has to work from the description
 rather than from the headword; the gold answer is whichever entry `s06` linked to

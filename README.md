@@ -8,7 +8,7 @@ It began as a demo with ten questions. It is now a measurement: **92 questions**
 
 ![What each edition said, question by question](outputs/figures/headline_grid.png)
 
-Each square is one question in one edition, answered by quoting the edition's own text. Green means the edition already gives today's answer, red means it confidently gives an older one, grey means it has nothing to say, and pale means the quote doesn't clearly take either side.
+Each square is one question in one edition, answered by quoting the edition's own text. Green means the edition already gives today's answer, red means it confidently gives an older one, grey means it has nothing to say, and orange means the quote doesn't clearly take either side.
 
 Across all 92 questions:
 
@@ -80,7 +80,32 @@ A second, larger test that nobody chose by hand points the same way. It uses the
 
 ## Do the answers follow from the pages?
 
-{{FAITH}}
+An answer can come from the right pages and still say something the pages don't. So every answer is cut into sentences, and each sentence (a **claim**) is checked against the passages it came from. The checker is a small model trained for one job: given a passage and a sentence, does the passage back the sentence up? This kind of model is called **NLI** (natural language inference).
+
+**Can the checker be trusted?** I took 52 claims from the language-model answers, read their sources, and labelled each one myself: 31 supported and 21 not. Then I compared the checker with my labels.
+
+| Checker | Shown | Agrees with me | Kappa | When it says "supported", it's right | Supported claims it finds |
+|---|---|---|---|---|---|
+| small | whole passages | 62% | 0.29 | 87% | 42% |
+| small | best two-sentence windows | 65% | 0.31 | 76% | 61% |
+| larger | whole passages | **71%** | **0.43** | 83% | 65% |
+| larger | best two-sentence windows | 69% | 0.40 | 83% | 61% |
+
+Kappa measures agreement beyond what you'd get by luck: 0 is chance and 1 is perfect, so about 0.4 is moderate. The larger checker is clearly better than the small one. On this laptop, showing it the best windows instead of whole passages was much faster and almost as good, so that's what I used for the full count. The checker is strict: when it says a claim is supported it is usually right, but it misses about four in ten claims that really are supported.
+
+**The results**, over every language-model answer and a sample of 40 quoted answers per search:
+
+![How much of each answer follows from its own edition](outputs/figures/faithfulness.png)
+
+| Answers | Answers checked | Claims the checker accepts | Answers with every claim accepted |
+|---|---|---|---|
+| Quoted sentences (all three searches) | 120 | 98% | 96% |
+| Language model with word search | 453 | 50% | 42% |
+| Language model with hybrid search | 434 | 50% | 41% |
+
+Quoted answers pass almost every time, which is a useful check on the checker: they are copied from the passages, so they should. The language-model answers pass about half the time. Because the checker misses so many good claims, the true share is likely higher, very roughly 70% once you correct for that, but that is an estimate, not a measurement.
+
+Two more things stand out. Better search did not make the model more faithful: hybrid search finds the right article more often, but the model's answers were no better supported. It did make them a little less anachronistic: 17% of hybrid answers slipped in a word too modern for their era, against 21% with word search. And no edition comes out well: the share of accepted claims ranges from about a quarter (1801, which is a supplement to an earlier edition rather than a full one) to about two thirds (1860), with no clear trend over time.
 
 ## Try it yourself
 
