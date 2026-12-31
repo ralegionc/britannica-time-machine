@@ -372,12 +372,35 @@ def question_query(q: dict) -> tuple[list[str], list[str], str]:
 
 def run(con: sqlite3.Connection, generator: LocalGenerator | None,
         eras: list[str], top_k: int = TOP_K, method: str = "bm25",
-        searcher=None, only: set[str] | None = None) -> list[dict]:
+        searcher=None, only: set[str] | None = None,
+        checkpoint=None) -> list[dict]:
+    """Answer every question in every era.
+
+    With `checkpoint`, each record is appended to that file the moment it
+    exists, and records already there are reused, so a model run that stops
+    after two hours loses nothing.
+    """
     questions = [q for q in load_questions() if not only or q["id"] in only]
     vocabs = {era: load_vocab(era) for era in eras}
     rows = []
+    saved = {}
+    if checkpoint is not None and checkpoint.exists():
+        for line in checkpoint.open(encoding="utf-8"):
+            r = json.loads(line)
+            saved[(r["question"], r["era"])] = r
+    ckpt = checkpoint.open("a", encoding="utf-8") if checkpoint is not None else None
+
+    def keep(record: dict) -> None:
+        rows.append(record)
+        if ckpt is not None and (record["question"], record["era"]) not in saved:
+            ckpt.write(json.dumps(record, ensure_ascii=False) + "\n")
+            ckpt.flush()
+
     # Era by era, so each era's dense matrix is loaded once; sorted back at the end.
     for era, q in [(e, q) for e in eras for q in questions]:
+        if (q["id"], era) in saved:
+            rows.append(saved[(q["id"], era)])
+            continue
         q_terms, terms, query = question_query(q)
         passages = retrieve(con, era, terms, top_k, method, query, searcher)
         cov = coverage(q_terms, passages)
@@ -390,7 +413,7 @@ def run(con: sqlite3.Connection, generator: LocalGenerator | None,
         if not passages or cov < MIN_COVERAGE:
             record.update({"mode": "abstain_retrieval", "answer": REFUSAL,
                            "citations": [], "anachronisms": []})
-            rows.append(record)
+            keep(record)
             continue
 
         if generator is None:
@@ -404,12 +427,12 @@ def run(con: sqlite3.Connection, generator: LocalGenerator | None,
         if not answer or REFUSAL.lower() in answer.lower():
             record.update({"mode": "abstain_" + mode, "answer": REFUSAL,
                            "citations": [], "anachronisms": []})
-            rows.append(record)
+            keep(record)
             continue
         flags = anachronisms(answer, vocabs[era], set(terms))
         record.update({"mode": mode, "answer": answer, "citations": cites,
                        "anachronisms": flags})
-        rows.append(record)
+        keep(record)
         log.info("%-22s %-7s %-6s %-11s cov %.2f  flags %d", q["id"], era,
                  method, mode, cov, len(flags))
     order = {q["id"]: i for i, q in enumerate(questions)}
@@ -534,11 +557,14 @@ def main() -> int:
     if args.every > 1:
         only = {q["id"] for i, q in enumerate(load_questions())
                 if i % args.every == 0 and (not only or q["id"] in only)}
-    rows = run(con, generator, eras, args.top_k, args.retriever, searcher, only)
     suffix = answer_suffix(args.generator, args.retriever)
+    checkpoint = PROC / f"answers{suffix}.partial.jsonl" if generator is not None else None
+    rows = run(con, generator, eras, args.top_k, args.retriever, searcher, only, checkpoint)
     if args.merge:
         rows = merge_rows(PROC / f"answers{suffix}.jsonl", rows)
     write_outputs(rows, suffix)
+    if checkpoint is not None and checkpoint.exists():
+        checkpoint.unlink()   # the full file now holds everything
     return 0
 
 

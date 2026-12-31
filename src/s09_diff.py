@@ -257,7 +257,7 @@ HEADLINE_RUN = "answers_extractive_hybrid"
 def answer_runs() -> dict[str, "Path"]:
     """{generator label: answers file}. The original two keep their labels."""
     out = {}
-    for path in sorted(PROC.glob("answers*.jsonl")):
+    for path in sorted(p for p in PROC.glob("answers*.jsonl") if ".partial" not in p.name):
         suffix = path.stem[len("answers"):]
         out[{"": "extractive", "_local": "local"}.get(suffix, suffix.strip("_"))] = path
     return out

@@ -50,6 +50,7 @@ CHUNKS_DB = INTERIM / "chunks.sqlite"
 GOLD = EVAL / "retrieval_gold.csv"
 QUERIES = INTERIM / "queries.jsonl"
 K = 10
+CELLS = INTERIM / "retrieval_check_cells.jsonl"   # resumable: one line per search
 _WORD = re.compile(r"[A-Za-z][A-Za-z'\-]+")
 
 
@@ -84,7 +85,29 @@ def era_group(era: str) -> str:
     return "1771-1817" if int(era) <= 1817 else "1823-1860"
 
 
-def hand_checked(searcher: Searcher, methods: list[str]) -> list[dict]:
+class Done:
+    """Searches already scored, so a stopped run resumes where it left off."""
+
+    def __init__(self, path=CELLS):
+        self.rows = {}
+        if path.exists():
+            for line in open(path, encoding="utf-8"):
+                r = json.loads(line)
+                self.rows[r["key"]] = r
+        self.fh = open(path, "a", encoding="utf-8")
+
+    def get(self, key):
+        return self.rows.get(key)
+
+    def put(self, key, row):
+        row = {"key": key, **row}
+        self.rows[key] = row
+        self.fh.write(json.dumps(row) + "\n")
+        self.fh.flush()
+        return row
+
+
+def hand_checked(searcher: Searcher, methods: list[str], done: "Done") -> list[dict]:
     questions = {q["id"]: q for q in
                  yaml.safe_load((EVAL / "questions.yaml").read_text(encoding="utf-8"))["questions"]}
     gold = load_gold()
@@ -98,22 +121,26 @@ def hand_checked(searcher: Searcher, methods: list[str]) -> list[dict]:
         for mode, text, words in (("question", q["ask"], q_terms),
                                   ("named", named_text, terms)):
             for method in methods:
-                ranked = [d for d, _c, _s in searcher.search(era, method, text, words, K)]
-                cells.append({"question": qid, "era": era, "mode": mode,
-                              "method": method, "renamed": renamed,
-                              "topic": q.get("topic", ""),
-                              "top": ranked[:3], **score(ranked, docs)})
+                key = f"hand|{qid}|{era}|{mode}|{method}"
+                row = done.get(key)
+                if row is None:
+                    ranked = [d for d, _c, _s in searcher.search(era, method, text, words, K)]
+                    row = done.put(key, {"question": qid, "era": era, "mode": mode,
+                                         "method": method, "renamed": renamed,
+                                         "topic": q.get("topic", ""),
+                                         "top": ranked[:3], **score(ranked, docs)})
+                cells.append({k: v for k, v in row.items() if k != "key"})
         log.info("%-22s %-7s done", qid, era)
     return cells
 
 
-def automatic(searcher: Searcher, methods: list[str], limit: int) -> list[dict]:
+def automatic(searcher: Searcher, methods: list[str], limit: int, done: "Done") -> list[dict]:
     if not QUERIES.exists():
         log.warning("no %s: run s07 --phases queries", QUERIES)
         return []
     queries = [json.loads(l) for l in QUERIES.open(encoding="utf-8")][:limit]
-    cells = []
-    for i, q in enumerate(queries):
+    prepared = []
+    for q in queries:
         # The word query is s07's, which already has the subject's name removed.
         words = [w.strip('"') for w in q["query"].split(" OR ")]
         kept = set(words)
@@ -122,15 +149,24 @@ def automatic(searcher: Searcher, methods: list[str], limit: int) -> list[dict]:
         # word if it is a function word or one of the terms s07 kept.
         text = " ".join(m.group(0) for m in _WORD.finditer(q["source"])
                         if m.group(0).lower() in kept or m.group(0).lower() not in content)
-        for era, docs in sorted(q["gold"].items(), key=lambda kv: ERAS.index(kv[0])):
-            if era == "modern":  # the query is the modern article itself
+        prepared.append((words, text, q["gold"]))
+    cells = []
+    for era in ERAS:
+        if era == "modern":  # the query is the modern article itself
+            continue
+        for i, (words, text, gold) in enumerate(prepared):
+            docs = gold.get(era)
+            if not docs:
                 continue
             for method in methods:
-                ranked = [d for d, _c, _s in searcher.search(era, method, text, words, K)]
-                cells.append({"query": i, "era": era, "method": method,
-                              **score(ranked, set(docs))})
-        if i % 25 == 0:
-            log.info("automatic set: %d/%d", i, len(queries))
+                key = f"auto|{i}|{era}|{method}"
+                row = done.get(key)
+                if row is None:
+                    ranked = [d for d, _c, _s in searcher.search(era, method, text, words, K)]
+                    row = done.put(key, {"query": i, "era": era, "method": method,
+                                         **score(ranked, set(docs))})
+                cells.append({k: v for k, v in row.items() if k != "key"})
+        log.info("automatic set: %s done", era)
     return cells
 
 
@@ -197,9 +233,11 @@ def main() -> int:
     methods = [m.strip() for m in args.methods.split(",") if m.strip()]
     con = sqlite3.connect(CHUNKS_DB, timeout=120)
     searcher = Searcher(con)
-    cells = hand_checked(searcher, methods)
+    done = Done()
+    cells = hand_checked(searcher, methods, done)
+    tables(cells, [], methods)      # write the hand-checked tables before the slow part
     auto = [] if args.skip_auto else automatic(
-        searcher, [m.strip() for m in args.auto_methods.split(",")], args.auto_limit)
+        searcher, [m.strip() for m in args.auto_methods.split(",")], args.auto_limit, done)
     tables(cells, auto, methods)
     return 0
 

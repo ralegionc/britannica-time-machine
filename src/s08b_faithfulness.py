@@ -82,7 +82,7 @@ def claims_of(answer: str) -> list[str]:
 def answer_files() -> dict[str, str]:
     """{method label: path} for every answer file s08 has written."""
     out = {}
-    for path in sorted(PROC.glob("answers*.jsonl")):
+    for path in sorted(p for p in PROC.glob("answers*.jsonl") if ".partial" not in p.name):
         suffix = path.stem[len("answers"):]
         label = {"": "extractive_bm25", "_local": "local_bm25"}.get(suffix, suffix.strip("_"))
         out[label] = path
