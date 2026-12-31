@@ -1,0 +1,43 @@
+set,mode,method,slice,n,recall_at_1,recall_at_5,recall_at_10,mrr
+hand-checked,question,bm25,all,533,0.283,0.54,0.629,0.389
+hand-checked,question,bm25,renamed subjects,162,0.253,0.463,0.494,0.337
+hand-checked,question,bm25,other subjects,371,0.296,0.574,0.687,0.412
+hand-checked,question,bm25,1771-1817,237,0.228,0.481,0.578,0.324
+hand-checked,question,bm25,1823-1860,160,0.312,0.544,0.637,0.412
+hand-checked,question,bm25,1911,71,0.268,0.634,0.676,0.427
+hand-checked,question,bm25,modern,65,0.431,0.646,0.738,0.531
+hand-checked,question,dense,all,533,0.413,0.709,0.795,0.534
+hand-checked,question,dense,renamed subjects,162,0.42,0.704,0.796,0.541
+hand-checked,question,dense,other subjects,371,0.41,0.712,0.795,0.531
+hand-checked,question,dense,1771-1817,237,0.321,0.65,0.734,0.448
+hand-checked,question,dense,1823-1860,160,0.425,0.713,0.812,0.553
+hand-checked,question,dense,1911,71,0.535,0.817,0.873,0.644
+hand-checked,question,dense,modern,65,0.585,0.8,0.892,0.683
+hand-checked,question,hybrid,all,533,0.405,0.672,0.767,0.517
+hand-checked,question,hybrid,renamed subjects,162,0.414,0.691,0.784,0.524
+hand-checked,question,hybrid,other subjects,371,0.402,0.663,0.76,0.514
+hand-checked,question,hybrid,1771-1817,237,0.308,0.608,0.709,0.431
+hand-checked,question,hybrid,1823-1860,160,0.438,0.681,0.794,0.547
+hand-checked,question,hybrid,1911,71,0.507,0.761,0.775,0.608
+hand-checked,question,hybrid,modern,65,0.569,0.785,0.908,0.657
+hand-checked,named,bm25,all,533,0.417,0.767,0.852,0.56
+hand-checked,named,bm25,renamed subjects,162,0.494,0.821,0.895,0.626
+hand-checked,named,bm25,other subjects,371,0.383,0.744,0.833,0.531
+hand-checked,named,bm25,1771-1817,237,0.367,0.726,0.814,0.509
+hand-checked,named,bm25,1823-1860,160,0.388,0.769,0.869,0.548
+hand-checked,named,bm25,1911,71,0.549,0.817,0.859,0.666
+hand-checked,named,bm25,modern,65,0.523,0.862,0.938,0.66
+hand-checked,named,dense,all,533,0.49,0.82,0.889,0.633
+hand-checked,named,dense,renamed subjects,162,0.481,0.815,0.907,0.632
+hand-checked,named,dense,other subjects,371,0.493,0.822,0.881,0.634
+hand-checked,named,dense,1771-1817,237,0.371,0.764,0.835,0.536
+hand-checked,named,dense,1823-1860,160,0.506,0.8,0.887,0.639
+hand-checked,named,dense,1911,71,0.634,0.915,0.972,0.762
+hand-checked,named,dense,modern,65,0.723,0.969,1.0,0.834
+hand-checked,named,hybrid,all,533,0.512,0.812,0.899,0.644
+hand-checked,named,hybrid,renamed subjects,162,0.586,0.858,0.932,0.706
+hand-checked,named,hybrid,other subjects,371,0.48,0.792,0.884,0.617
+hand-checked,named,hybrid,1771-1817,237,0.43,0.743,0.857,0.567
+hand-checked,named,hybrid,1823-1860,160,0.494,0.819,0.919,0.64
+hand-checked,named,hybrid,1911,71,0.662,0.873,0.901,0.756
+hand-checked,named,hybrid,modern,65,0.692,0.985,1.0,0.814
