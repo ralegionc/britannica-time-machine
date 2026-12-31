@@ -125,7 +125,9 @@ class DenseIndex:
         vec_path, id_path = cls.paths(era, model_id, root)
         if not vec_path.exists():
             raise FileNotFoundError(f"no dense index for {era}: run s07b")
-        vectors = np.load(vec_path, mmap_mode="r")
+        # Read once and widen to float32: numpy has no fast float16 matrix
+        # product, and a memory-mapped matrix is re-read on every query.
+        vectors = np.load(vec_path).astype(np.float32)
         chunk_ids = np.load(id_path)
         lookup = dict(con.execute(
             "SELECT chunk_id, doc_id FROM chunks WHERE era = ? AND variant = 'norm'",
@@ -222,8 +224,9 @@ class Searcher:
 
     def dense_index(self, era: str) -> DenseIndex:
         if era not in self._dense:
-            # Keep only a few eras in memory; the matrices are memory-mapped anyway.
-            if len(self._dense) >= 3:
+            # One era at a time: callers loop era by era, and the largest matrix
+            # is a few hundred megabytes once widened.
+            if len(self._dense) >= 1:
                 self._dense.pop(next(iter(self._dense)))
             self._dense[era] = DenseIndex.load(self.con, era, self.model_id)
         return self._dense[era]

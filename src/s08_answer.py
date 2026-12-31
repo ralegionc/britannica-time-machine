@@ -376,43 +376,45 @@ def run(con: sqlite3.Connection, generator: LocalGenerator | None,
     questions = [q for q in load_questions() if not only or q["id"] in only]
     vocabs = {era: load_vocab(era) for era in eras}
     rows = []
-    for q in questions:
+    # Era by era, so each era's dense matrix is loaded once; sorted back at the end.
+    for era, q in [(e, q) for e in eras for q in questions]:
         q_terms, terms, query = question_query(q)
-        for era in eras:
-            passages = retrieve(con, era, terms, top_k, method, query, searcher)
-            cov = coverage(q_terms, passages)
-            record = {"question": q["id"], "kind": q.get("kind", ""),
-                      "topic": q.get("topic", ""), "era": era, "retriever": method,
-                      "n_passages": len(passages), "coverage": round(cov, 3),
-                      "top_headwords": [p["headword"] for p in passages[:3]],
-                      "passages": [{"doc_id": p["doc_id"], "text": p["text"]}
-                                   for p in passages]}
-            if not passages or cov < MIN_COVERAGE:
-                record.update({"mode": "abstain_retrieval", "answer": REFUSAL,
-                               "citations": [], "anachronisms": []})
-                rows.append(record)
-                continue
-
-            if generator is None:
-                answer, cites = extractive_answer(q_terms, passages)
-                mode = "extractive"
-            else:
-                answer = generator.answer(era, q["ask"], passages)
-                cites = [p["doc_id"] for p in passages
-                         if p["doc_id"] in answer] or [passages[0]["doc_id"]]
-                mode = "local"
-            if not answer or REFUSAL.lower() in answer.lower():
-                record.update({"mode": "abstain_" + mode, "answer": REFUSAL,
-                               "citations": [], "anachronisms": []})
-                rows.append(record)
-                continue
-            flags = anachronisms(answer, vocabs[era], set(terms))
-            record.update({"mode": mode, "answer": answer, "citations": cites,
-                           "anachronisms": flags})
+        passages = retrieve(con, era, terms, top_k, method, query, searcher)
+        cov = coverage(q_terms, passages)
+        record = {"question": q["id"], "kind": q.get("kind", ""),
+                  "topic": q.get("topic", ""), "era": era, "retriever": method,
+                  "n_passages": len(passages), "coverage": round(cov, 3),
+                  "top_headwords": [p["headword"] for p in passages[:3]],
+                  "passages": [{"doc_id": p["doc_id"], "text": p["text"]}
+                               for p in passages]}
+        if not passages or cov < MIN_COVERAGE:
+            record.update({"mode": "abstain_retrieval", "answer": REFUSAL,
+                           "citations": [], "anachronisms": []})
             rows.append(record)
-            log.info("%-22s %-7s %-6s %-11s cov %.2f  flags %d", q["id"], era,
-                     method, mode, cov, len(flags))
-    return rows
+            continue
+
+        if generator is None:
+            answer, cites = extractive_answer(q_terms, passages)
+            mode = "extractive"
+        else:
+            answer = generator.answer(era, q["ask"], passages)
+            cites = [p["doc_id"] for p in passages
+                     if p["doc_id"] in answer] or [passages[0]["doc_id"]]
+            mode = "local"
+        if not answer or REFUSAL.lower() in answer.lower():
+            record.update({"mode": "abstain_" + mode, "answer": REFUSAL,
+                           "citations": [], "anachronisms": []})
+            rows.append(record)
+            continue
+        flags = anachronisms(answer, vocabs[era], set(terms))
+        record.update({"mode": mode, "answer": answer, "citations": cites,
+                       "anachronisms": flags})
+        rows.append(record)
+        log.info("%-22s %-7s %-6s %-11s cov %.2f  flags %d", q["id"], era,
+                 method, mode, cov, len(flags))
+    order = {q["id"]: i for i, q in enumerate(questions)}
+    rank = {e: i for i, e in enumerate(ERAS)}
+    return sorted(rows, key=lambda r: (order[r["question"]], rank.get(r["era"], 99)))
 
 
 def merge_rows(path, new: list[dict]) -> list[dict]:

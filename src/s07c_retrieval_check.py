@@ -89,7 +89,9 @@ def hand_checked(searcher: Searcher, methods: list[str]) -> list[dict]:
                  yaml.safe_load((EVAL / "questions.yaml").read_text(encoding="utf-8"))["questions"]}
     gold = load_gold()
     cells = []
-    for (qid, era), docs in sorted(gold.items()):
+    # Era by era, so each era's dense matrix is loaded once.
+    rank = {e: i for i, e in enumerate(ERAS)}
+    for (qid, era), docs in sorted(gold.items(), key=lambda kv: (rank[kv[0][1]], kv[0][0])):
         q = questions[qid]
         q_terms, terms, named_text = question_query(q)
         renamed = bool(q.get("renamed_from"))
@@ -120,7 +122,7 @@ def automatic(searcher: Searcher, methods: list[str], limit: int) -> list[dict]:
         # word if it is a function word or one of the terms s07 kept.
         text = " ".join(m.group(0) for m in _WORD.finditer(q["source"])
                         if m.group(0).lower() in kept or m.group(0).lower() not in content)
-        for era, docs in q["gold"].items():
+        for era, docs in sorted(q["gold"].items(), key=lambda kv: ERAS.index(kv[0])):
             if era == "modern":  # the query is the modern article itself
                 continue
             for method in methods:
