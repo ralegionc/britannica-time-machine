@@ -41,3 +41,15 @@ hand-checked,named,hybrid,1771-1817,237,0.43,0.743,0.857,0.567
 hand-checked,named,hybrid,1823-1860,160,0.494,0.819,0.919,0.64
 hand-checked,named,hybrid,1911,71,0.662,0.873,0.901,0.756
 hand-checked,named,hybrid,modern,65,0.692,0.985,1.0,0.814
+automatic,description,bm25,all,480,0.106,0.237,0.283,0.159
+automatic,description,bm25,1771-1817,276,0.091,0.203,0.246,0.137
+automatic,description,bm25,1823-1860,144,0.076,0.208,0.243,0.129
+automatic,description,bm25,1911,60,0.25,0.467,0.55,0.334
+automatic,description,dense,all,480,0.2,0.344,0.438,0.263
+automatic,description,dense,1771-1817,276,0.207,0.312,0.417,0.256
+automatic,description,dense,1823-1860,144,0.139,0.299,0.396,0.209
+automatic,description,dense,1911,60,0.317,0.6,0.633,0.426
+automatic,description,hybrid,all,480,0.171,0.321,0.4,0.236
+automatic,description,hybrid,1771-1817,276,0.145,0.268,0.351,0.201
+automatic,description,hybrid,1823-1860,144,0.132,0.306,0.396,0.202
+automatic,description,hybrid,1911,60,0.383,0.6,0.633,0.477
