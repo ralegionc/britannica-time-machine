@@ -147,11 +147,16 @@ def figure_answer_grid() -> None:
     if not rows:
         log.warning("no question_timeline.csv: run s08 then s09")
         return
-    gens = sorted({r["generator"] for r in rows})
-    questions = list(dict.fromkeys(r["question"] for r in rows))
+    present = {r["generator"] for r in rows}
+    # The quoting run and the model run over the same (hybrid) search, side by
+    # side: the quotes cannot be anachronistic, so the model's flags are the measure.
+    gens = [g for g in ("extractive_hybrid", "ollama_hybrid") if g in present] \
+        or sorted(present)
+    questions = list(dict.fromkeys(r["question"] for r in rows if r["generator"] in gens))
     eras = eras_present(rows)
 
-    fig, axes = plt.subplots(1, len(gens), figsize=(4.6 + 4.6 * len(gens), 4.6),
+    fig, axes = plt.subplots(1, len(gens),
+                             figsize=(3.2 + 4.2 * len(gens), 0.17 * len(questions) + 1.6),
                              squeeze=False, sharey=True)
     for ax, gen in zip(axes[0], gens):
         cell = {(r["question"], r["era"]): r for r in rows if r["generator"] == gen}
@@ -166,17 +171,19 @@ def figure_answer_grid() -> None:
                     colour, glyph = CRITICAL, "×"       # cross: flagged
                 else:
                     colour, glyph = GOOD, "●"           # dot: answered
-                ax.scatter(xi, yi, s=190, color=colour, zorder=2,
-                           edgecolor=SURFACE, linewidth=1.4)
+                ax.scatter(xi, yi, s=46, color=colour, zorder=2,
+                           edgecolor=SURFACE, linewidth=0.6)
                 ax.annotate(glyph, (xi, yi), color=SURFACE, ha="center",
-                            va="center", fontsize=8, zorder=3)
+                            va="center", fontsize=4.5, zorder=3)
         ax.set_xticks(range(len(eras)))
         ax.set_xticklabels(eras, rotation=45, ha="right")
         ax.set_yticks(range(len(questions)))
-        ax.set_yticklabels(questions)
+        ax.set_yticklabels(questions, fontsize=5.6)
         ax.set_xlim(-0.6, len(eras) - 0.4)
         ax.set_ylim(-0.6, len(questions) - 0.4)
-        ax.set_title(f"{gen} generator", loc="left", color=INK)
+        ax.set_title({"extractive_hybrid": "quoting the passages",
+                      "ollama_hybrid": "a 1.5B model answering from them"}.get(gen, gen),
+                     loc="left", color=INK, fontsize=9)
         ax.grid(color=GRID, zorder=0)
         ax.invert_yaxis()
 
@@ -186,10 +193,10 @@ def figure_answer_grid() -> None:
                               (CRITICAL, "answered, anachronism flagged ×"),
                               (MUTED, "abstained –"))]
     axes[0][0].legend(handles=handles, frameon=False, loc="upper left",
-                      bbox_to_anchor=(0, -0.22), ncol=3, labelcolor=INK_2)
+                      bbox_to_anchor=(0, -0.05), ncol=3, labelcolor=INK_2, fontsize=7)
     fig.suptitle("What each era could be asked, and whether the answer stayed in period",
                  x=0.01, ha="left", color=INK, fontsize=11)
-    fig.tight_layout(rect=(0, 0.06, 1, 0.96))
+    fig.tight_layout(rect=(0, 0.02, 1, 0.98))
     out = FIGS / "answer_grid.png"
     fig.savefig(out)
     plt.close(fig)
@@ -256,6 +263,130 @@ def figure_term_life() -> None:
     log.info("wrote %s", out)
 
 
+STANCE_STYLE = {  # colour, glyph, legend label
+    "modern": (GOOD, "●", "modern answer ●"),
+    "outdated": (CRITICAL, "×", "confidently wrong: answered with the outdated view ×"),
+    "unclear": (WARNING, "·", "answered, neither view ·"),
+    "abstained": (MUTED, "–", "declined to answer –"),
+}
+
+
+def figure_headline_grid() -> None:
+    """Every question against every era, coloured by what the era believed.
+
+    A status grid again, so every state has a glyph as well as a colour. Rows are
+    grouped by topic, in question-file order inside each topic.
+    """
+    cells = read_csv("headline_cells.csv")
+    if not cells:
+        log.warning("no headline_cells.csv: run s09")
+        return
+    questions = list(dict.fromkeys(r["question"] for r in cells))
+    topic = {r["question"]: r["topic"] for r in cells}
+    order = ["science", "medicine", "geography", "people", "politics", "technology"]
+    questions.sort(key=lambda q: order.index(topic[q]) if topic[q] in order else 9)
+    eras = eras_present(cells)
+    cell = {(r["question"], r["era"]): r["stance"] for r in cells}
+    fig, ax = plt.subplots(figsize=(7.4, 0.16 * len(questions) + 1.8))
+    for yi, q in enumerate(questions):
+        for xi, era in enumerate(eras):
+            st = cell.get((q, era))
+            if not st:
+                continue
+            colour, glyph, _ = STANCE_STYLE[st]
+            ax.scatter(xi, yi, s=44, color=colour, zorder=2, edgecolor=SURFACE,
+                       linewidth=0.6, marker="s")
+    ax.set_xticks(range(len(eras)))
+    ax.set_xticklabels(eras, rotation=45, ha="right")
+    ax.set_yticks(range(len(questions)))
+    ax.set_yticklabels(questions, fontsize=5.6)
+    ax.set_xlim(-0.6, len(eras) - 0.4)
+    ax.set_ylim(-0.6, len(questions) - 0.4)
+    ax.invert_yaxis()
+    prev = None
+    for yi, q in enumerate(questions):
+        if topic[q] != prev:
+            ax.annotate(topic[q], (len(eras) - 0.3, yi), color=INK_2, fontsize=7,
+                        va="top", annotation_clip=False)
+            if prev is not None:
+                ax.axhline(yi - 0.5, color=BASELINE, lw=0.6, zorder=1)
+            prev = topic[q]
+    handles = [plt.Line2D([], [], marker="s", linestyle="", color=c, markersize=7,
+                          label=lab) for c, _g, lab in STANCE_STYLE.values()]
+    ax.legend(handles=handles, frameon=False, loc="upper left",
+              bbox_to_anchor=(-0.35, -0.03), ncol=2, labelcolor=INK_2, fontsize=7)
+    ax.set_title("What each edition said, question by question", loc="left", color=INK)
+    fig.tight_layout()
+    out = FIGS / "headline_grid.png"
+    fig.savefig(out)
+    plt.close(fig)
+    log.info("wrote %s", out)
+
+
+def figure_retrieval_comparison() -> None:
+    """Recall@10 per era for each search method, the question asked plainly."""
+    rows = [r for r in read_csv("retrieval_check_by_era.csv") if r["mode"] == "question"]
+    if not rows:
+        log.warning("no retrieval_check_by_era.csv: run s07c")
+        return
+    eras = eras_present(rows)
+    fig, ax = plt.subplots(figsize=(8.4, 3.8))
+    colours = {"bm25": SERIES_2, "dense": SERIES_1, "hybrid": INK_2, "rerank": GOOD}
+    names = {"bm25": "word search (BM25)", "dense": "meaning search",
+             "hybrid": "both (hybrid)", "rerank": "hybrid, reranked"}
+    for method in [m for m in ("bm25", "dense", "hybrid", "rerank")
+                   if any(r["method"] == m for r in rows)]:
+        by = {r["era"]: float(r["recall_at_10"]) for r in rows if r["method"] == method}
+        pts = [(i, by[e]) for i, e in enumerate(eras) if e in by]
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], marker="o",
+                color=colours[method], label=names[method], zorder=3,
+                markeredgecolor=SURFACE, markeredgewidth=1.0)
+    ax.set_xticks(range(len(eras)))
+    ax.set_xticklabels(eras, rotation=45, ha="right")
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("right entry in the top 10")
+    ax.grid(axis="y", zorder=0)
+    ax.legend(frameon=False, loc="upper left", labelcolor=INK_2, fontsize=8)
+    ax.set_title("Finding the right entry for a plain question, by era and method",
+                 loc="left", color=INK)
+    fig.tight_layout()
+    out = FIGS / "retrieval_comparison.png"
+    fig.savefig(out)
+    plt.close(fig)
+    log.info("wrote %s", out)
+
+
+def figure_faithfulness() -> None:
+    """Share of answers whose every claim the passages support, by era and method."""
+    rows = [r for r in read_csv("faithfulness_by_era.csv") if r["era"] != "all"]
+    if not rows:
+        log.warning("no faithfulness_by_era.csv: run s08b")
+        return
+    eras = eras_present(rows)
+    methods = sorted({r["method"] for r in rows})
+    palette = [SERIES_1, SERIES_2, INK_2, GOOD]
+    fig, ax = plt.subplots(figsize=(8.4, 3.8))
+    for colour, method in zip(palette, methods):
+        by = {r["era"]: float(r["claims_supported"]) for r in rows if r["method"] == method}
+        pts = [(i, by[e]) for i, e in enumerate(eras) if e in by]
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], marker="o", color=colour,
+                label=method.replace("_", " + "), zorder=3,
+                markeredgecolor=SURFACE, markeredgewidth=1.0)
+    ax.set_xticks(range(len(eras)))
+    ax.set_xticklabels(eras, rotation=45, ha="right")
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("claims the passages support")
+    ax.grid(axis="y", zorder=0)
+    ax.legend(frameon=False, loc="lower left", labelcolor=INK_2, fontsize=8)
+    ax.set_title("How much of each answer follows from its own edition", loc="left",
+                 color=INK)
+    fig.tight_layout()
+    out = FIGS / "faithfulness.png"
+    fig.savefig(out)
+    plt.close(fig)
+    log.info("wrote %s", out)
+
+
 def render_page() -> None:
     """One static page: the figures, then every answer with its citations."""
     rows = read_csv("question_timeline.csv")
@@ -292,7 +423,11 @@ answering only from what it contains.</p>"""]
             ("answer_grid.png", "Whether each era could answer, and whether the "
              "answer used words that era never printed."),
             ("term_life.png", "When each term the questions turn on entered the "
-             "corpus, and when it left.")):
+             "corpus, and when it left."),
+            ("headline_grid.png", "What each edition said, question by question."),
+            ("retrieval_comparison.png", "Word search against meaning search against "
+             "both, on the hand-checked questions."),
+            ("faithfulness.png", "How much of each answer the passages support.")):
         if (FIGS / name).exists():
             parts.append(f'<h2>{html.escape(caption)}</h2>'
                          f'<img src="figures/{name}" alt="{html.escape(caption)}">')
@@ -335,7 +470,8 @@ answering only from what it contains.</p>"""]
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--only", default="", help="curve, grid, terms, page")
+    ap.add_argument("--only", default="",
+                    help="curve, grid, terms, headline, retrieval, faith, page")
     args = ap.parse_args()
     only = {p.strip() for p in args.only.split(",") if p.strip()}
     style()
@@ -345,6 +481,12 @@ def main() -> int:
         figure_answer_grid()
     if not only or "terms" in only:
         figure_term_life()
+    if not only or "headline" in only:
+        figure_headline_grid()
+    if not only or "retrieval" in only:
+        figure_retrieval_comparison()
+    if not only or "faith" in only:
+        figure_faithfulness()
     if not only or "page" in only:
         render_page()
     return 0

@@ -1,0 +1,13 @@
+model,premise,threshold,n,agreement,kappa,tp,tn,fp,fn,precision_supported,recall_supported
+cross-encoder/nli-deberta-v3-xsmall,passages,0.3,52,0.615,0.247,17,15,6,14,0.739,0.548
+cross-encoder/nli-deberta-v3-xsmall,passages,0.5,52,0.615,0.289,13,19,2,18,0.867,0.419
+cross-encoder/nli-deberta-v3-xsmall,passages,0.7,52,0.596,0.258,12,19,2,19,0.857,0.387
+cross-encoder/nli-deberta-v3-xsmall,windows,0.3,52,0.673,0.346,20,15,6,11,0.769,0.645
+cross-encoder/nli-deberta-v3-xsmall,windows,0.5,52,0.654,0.313,19,15,6,12,0.76,0.613
+cross-encoder/nli-deberta-v3-xsmall,windows,0.7,52,0.692,0.407,18,18,3,13,0.857,0.581
+cross-encoder/nli-deberta-v3-base,passages,0.3,52,0.712,0.431,20,17,4,11,0.833,0.645
+cross-encoder/nli-deberta-v3-base,passages,0.5,52,0.712,0.431,20,17,4,11,0.833,0.645
+cross-encoder/nli-deberta-v3-base,passages,0.7,52,0.712,0.431,20,17,4,11,0.833,0.645
+cross-encoder/nli-deberta-v3-base,windows,0.3,52,0.673,0.356,19,16,5,12,0.792,0.613
+cross-encoder/nli-deberta-v3-base,windows,0.5,52,0.692,0.398,19,17,4,12,0.826,0.613
+cross-encoder/nli-deberta-v3-base,windows,0.7,52,0.692,0.398,19,17,4,12,0.826,0.613
