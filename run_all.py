@@ -14,10 +14,16 @@ checked.
   python run_all.py --quick      # API sample instead of the dump, no big download
   python run_all.py --only s02,s05
 
-`s08` defaults to the extractive generator, which needs no model. For the
-comparison that makes the anachronism rate mean something, run it a second time
-with `--generator local`, which pulls a small instruction-tuned model and runs it
-on the CPU (about twenty minutes for 120 question-era pairs).
+`s08` defaults to the extractive generator, which needs no model. The model
+answers are a separate, slow step, because a language model on a CPU takes
+fifteen to thirty seconds an answer: run
+
+  python src/s08_answer.py --phases answer --generator ollama --retriever bm25 --every 2
+  python src/s08_answer.py --phases answer --generator ollama --retriever hybrid --every 2
+
+with Ollama serving `qwen2.5:1.5b` (or `--generator local` for the 0.5B model
+under PyTorch), before `s08b`. Faithfulness is scored for whichever answer files
+exist.
 """
 import argparse
 import subprocess
@@ -39,7 +45,17 @@ STAGES = [
     ("s06_link_entries.py", "join each subject's entry across the twelve layers", [], []),
     ("s07_build_indexes.py", "chunk, build one FTS5 index per era, run the ablation",
      [], ["--queries-n", "60"]),
+    ("s07b_dense_index.py", "meaning search: one embedding matrix per era", [], []),
+    ("s07c_retrieval_check.py", "word against meaning against hybrid search, "
+     "on the hand-checked set", [], ["--skip-auto"]),
     ("s08_answer.py", "answer each question per era, abstain, flag anachronisms",
+     [], []),
+    ("s08_answer.py", "the same, quoting from meaning search",
+     ["--phases", "answer", "--retriever", "dense"], "SKIP"),
+    ("s08_answer.py", "the same, quoting from hybrid search (the headline run)",
+     ["--phases", "answer", "--retriever", "hybrid"],
+     ["--phases", "answer", "--retriever", "hybrid"]),
+    ("s08b_faithfulness.py", "check every answer's claims against its passages",
      [], []),
     ("s09_diff.py", "what changed between the answers", [], []),
     ("s10_render.py", "figures and the report page", [], []),

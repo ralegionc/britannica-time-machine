@@ -61,3 +61,18 @@ def test_support_is_the_best_passage_and_is_cached(tmp_path):
     assert s08b.support(checker, cache, "cured by opiates", passages) == 1.0
     assert checker.calls == 2                     # second call came from the cache
     assert s08b.support(checker, cache, "caused by germs", passages) == 0.0
+
+
+def test_windows_pick_the_sentences_that_match_the_claim():
+    passages = ["The weather was fine. Ships sailed. Nothing else happened here.",
+                "CHOLERA morbus is a purging. It is cured by opiates. Bile is yellow."]
+    ws = s08b.windows("Cholera is cured by opiates", passages, k=1)
+    assert len(ws) == 1 and "opiates" in ws[0]
+
+
+def test_passage_mode_uses_each_passage_whole(tmp_path):
+    cache = s08b.Cache(tmp_path / "c.jsonl")
+    checker = FakeChecker()
+    passages = ["one two three", "four five six"]
+    s08b.support(checker, cache, "five", passages, mode="passages")
+    assert checker.calls == 2
