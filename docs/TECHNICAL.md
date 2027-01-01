@@ -296,14 +296,16 @@ s does, so without a filter the table simply rediscovers the typography for a
 third time. Two filters remove them: one that asks whether a token is a
 misreading of a commoner word, and a blunter one that asks whether the proofread
 1911 layer contains it at all. *Phlogiston* occurs 36 times there, *caloric* 23,
-*miasma* 10; *fubjeft*, *difeovered* and *refpeft* occur zero times each. 13,933
-candidates were rejected as scanner damage, 386 kept, and the top of the kept
+*miasma* 10; *fubjeft*, *difeovered* and *refpeft* occur zero times each. 13,945
+candidates were rejected as scanner damage, 381 kept, and the top of the kept
 list still carries some residue, which is why the figure draws only terms
 attested ten times or more in 1911.
 
 ## The curve this project was built to measure
 
-One FTS5 index per era, 2,389,211 chunks (2,385,809 in the first build), and the same 300 queries run against
+> This section is from the first build (2,385,809 chunks, word search only, `outputs/tables/retrieval_ablation.csv`). It was not rerun after the indexes were rebuilt. The newer comparison of word, meaning and hybrid search, on a hand-checked set and on 60 of these description queries, is in the README and in `outputs/tables/retrieval_check.csv`.
+
+One FTS5 index per era, 2,385,809 chunks, and the same 300 queries run against
 every one of them. A query is the opening of a modern Wikipedia article **with
 the subject's own name removed**, so retrieval has to work from the description
 rather than from the headword; the gold answer is whichever entry `s06` linked to

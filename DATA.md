@@ -16,7 +16,26 @@ Upstream sources, with links and licences, are in the README under **The data, v
 
 ## Restoring it
 
-`data/raw` held the harvested National Library of Scotland scans, the EB1911 Wikisource text and the modern Wikipedia pull. Re-run `src/s02_fetch_nls.py`, `src/s03_fetch_eb1911.py`, `src/s03b_fetch_eb1911_dump.py` and `src/s04_fetch_modern.py`, with a contact address in `BTM_USER_AGENT`. **`data/interim` (6.30 GB of OCR and segmentation output) and `data/processed` (1.81 GB) were kept**, so the corpus survives without re-running the OCR.
+`data/raw` held the harvested National Library of Scotland scans, the EB1911 Wikisource text and the modern Wikipedia pull. Re-run `src/s02_fetch_nls.py`, `src/s03_fetch_eb1911.py`, `src/s03b_fetch_eb1911_dump.py` and `src/s04_fetch_modern.py`, with a contact address in `BTM_USER_AGENT`.
+
+## What is kept, and what was rebuilt
+
+An earlier version of this file said `data/interim` was kept. It was not: it was lost later, and everything in it was rebuilt on 2026-12-30 from the upstream sources and from `data/processed`.
+
+| Path | State | How to rebuild it |
+|---|---|---|
+| `data/raw` | Mostly gone. Only the Wikisource index (about 30 MB) remains; `data/raw/volumes/` is empty. | The fetch scripts above. |
+| `data/processed/entries_*.jsonl` | **Kept** since the original build (the OCR-repaired, segmented entries, about 1.8 GB). This is what lets the rest be rebuilt without redoing OCR. | `s05_segment_entries.py` from `data/raw/volumes`. |
+| `data/processed/answers*.jsonl` | Rebuilt 2026-12-30/31. | `s08_answer.py` (see `run_all.py` for the arguments of each run). |
+| `data/interim/eb1911.sqlite` | Rebuilt: 36,765 articles of the 1911 edition. | `s03b_fetch_eb1911_dump.py` (downloads the Wikisource dump). |
+| `data/interim/modern.sqlite` | Rebuilt: 35,880 Wikipedia articles. | `s04b_fetch_modern_bulk.py` or `s04_fetch_modern.py`. |
+| `data/interim/lexicon.tsv` | Rebuilt from the 1911 store. | `s03_fetch_eb1911.py --lexicon-only` (about a minute). |
+| `data/interim/chunks.sqlite` | Rebuilt: 2,389,211 passages and the era-locked word-search indexes, about 5.6 GB. | `s07_build_indexes.py`. |
+| `data/interim/dense/` | Rebuilt: one meaning-search matrix per era. | `s07b_dense_index.py` (about half an hour on a laptop CPU). |
+| `data/interim/vocab/` | Rebuilt: word counts per era, for the anachronism check. | `s08_answer.py --phases vocab`. |
+| `data/interim/faith_cache.jsonl`, `retrieval_check_cells.jsonl` | Caches, safe to delete; the scripts refill them. | `s08b_faithfulness.py`, `s07c_retrieval_check.py`. |
+
+All of `data/` is ignored by git, so none of this is in the repository. The results in `outputs/` and the hand-made files in `eval/` are.
 
 ## Inventory
 
